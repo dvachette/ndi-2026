@@ -1,0 +1,36 @@
+{
+  "name": "ndi-2026",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @ndi-2026/shared",
+    "dev": "npm run build:shared && concurrently -k -c blue,green,magenta \"npm:dev:*\"",
+    "dev:shared": "npm run dev -w @ndi-2026/shared",
+    "dev:api": "npm run dev -w @ndi-2026/api",
+    "dev:web": "npm run dev -w @ndi-2026/web",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces",
+    "test": "npm run build:shared && npm run test --workspaces --if-present",
+    "db:up": "docker compose up -d --wait db",
+    "up": "docker compose up -d --build --wait",
+    "down": "docker compose down",
+    "lint": "eslint packages/shared apps/api && npm run lint -w @ndi-2026/web",
+    "format": "prettier --write apps/*/src apps/api/tests packages/shared/src"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.74.0"
+  }
+}

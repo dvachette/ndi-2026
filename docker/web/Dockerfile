@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# Build context: repository root (see compose.yaml)
+
+# ---- build: compile the shared package and the Vue app
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY tsconfig.base.json ./
+COPY packages/shared/ packages/shared/
+COPY apps/web/ apps/web/
+RUN npm run build -w @ndi-2026/shared -w @ndi-2026/web
+
+# ---- runtime: Apache serving the static build and proxying /api, as an unprivileged user
+FROM httpd:2.4
+COPY docker/web/httpd/site.conf docker/web/httpd/app.conf conf/extra/
+RUN sed -i 's/^Listen 80$/Listen 8080/' conf/httpd.conf \
+ && echo 'Include conf/extra/site.conf' >> conf/httpd.conf \
+ && chown -R www-data:www-data logs \
+ && httpd -t
+COPY --from=build /app/apps/web/dist/ htdocs/
+USER www-data
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 || exit 1"]

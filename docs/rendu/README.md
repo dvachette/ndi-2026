@@ -1,5 +1,6 @@
 # Le labyrinthe des inventions — Nuit de l'Info 2026
 
+- **Production :** https://ndi-2026.dvachette.fr
 - **Jouer :** https://ndi-2026.dvachette.fr/maze
 - **Code :** https://github.com/dvachette/ndi-2026
 - **Équipe Peluchards :** Donatien Vachette, Kylian Gagnon, Alessandro Molina, Aloys Gayet, Nathalie Anquetil, Florian Quillon, Ethan Fayt, Elise Four.

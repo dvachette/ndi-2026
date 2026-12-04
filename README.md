@@ -1,5 +1,7 @@
 # ndi-2026
 
+Production: https://ndi-2026.dvachette.fr (game: https://ndi-2026.dvachette.fr/maze, API: https://api.ndi-2026.dvachette.fr/api/health).
+
 **Rendu Nuit de l'Info 2026** (guides pour le jury) : [docs/rendu/](docs/rendu/README.md).
 
 Vue 3 + Express 5 + PostgreSQL monorepo (npm workspaces), served by Apache in Docker.

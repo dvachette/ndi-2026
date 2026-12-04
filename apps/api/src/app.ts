@@ -1,13 +1,11 @@
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
-import { itemInputSchema, type ApiError, type HealthResponse } from '@ndi-2026/shared'
-import type { ItemRepository } from './items/repository.js'
+import type { ApiError, HealthResponse } from '@ndi-2026/shared'
 import { createIceRouter, type IceOptions } from './ice/router.js'
 import { createMazeRouter } from './maze/router.js'
 import type { ScoreRepository } from './scores/repository.js'
 import { createScoreRouter } from './scores/router.js'
 
 export interface AppDeps {
-  items: ItemRepository
   scores: ScoreRepository
   /** Resolves when the database answers. */
   ping: () => Promise<void>
@@ -73,20 +71,6 @@ export function createApp(deps: AppDeps): express.Express {
     }
     const body: HealthResponse = { status: database === 'up' ? 'ok' : 'degraded', database }
     res.status(database === 'up' ? 200 : 503).json(body)
-  })
-
-  api.get('/items', async (_req, res) => {
-    res.json(await deps.items.list())
-  })
-
-  api.post('/items', async (req, res) => {
-    const parsed = itemInputSchema.safeParse(req.body)
-    if (!parsed.success) {
-      const body: ApiError = { error: parsed.error.issues.map((issue) => issue.message).join(', ') }
-      res.status(400).json(body)
-      return
-    }
-    res.status(201).json(await deps.items.create(parsed.data))
   })
 
   api.use('/maze', createMazeRouter())

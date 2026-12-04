@@ -9,7 +9,6 @@ const db = createDatabase(config.DATABASE_URL)
 await db.migrate()
 
 const app = createApp({
-  items: db.items,
   scores: db.scores,
   ping: () => db.ping(),
   corsOrigins: config.CORS_ORIGINS,

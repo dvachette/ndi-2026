@@ -1,21 +1,4 @@
 // Code shared by the API and the web app: data contracts and validation schemas.
-import { z } from './zod.js'
-
-export const itemInputSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, { error: 'Title is required' })
-    .max(200, { error: 'Title is too long (200 characters max)' }),
-})
-
-export type ItemInput = z.infer<typeof itemInputSchema>
-
-export interface Item {
-  id: number
-  title: string
-  createdAt: string
-}
 
 export interface HealthResponse {
   status: 'ok' | 'degraded'

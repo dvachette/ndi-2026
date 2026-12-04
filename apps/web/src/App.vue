@@ -4,12 +4,11 @@ import { RouterLink, RouterView } from 'vue-router'
 
 <template>
   <header>
-    <strong>ndi-2026</strong>
+    <strong>Le labyrinthe des inventions</strong>
     <nav>
-      <RouterLink to="/">Items</RouterLink>
-      <RouterLink to="/maze">Maze</RouterLink>
-      <RouterLink to="/watch">Watch</RouterLink>
-      <RouterLink to="/about">About</RouterLink>
+      <RouterLink to="/maze">Jouer</RouterLink>
+      <RouterLink to="/watch">Parties en direct</RouterLink>
+      <RouterLink to="/about">À propos</RouterLink>
     </nav>
   </header>
   <main>

@@ -18,6 +18,10 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': `http://localhost:${rootEnv.API_PORT ?? '3000'}`,
+      '/signal': {
+        target: `http://localhost:${rootEnv.API_PORT ?? '3000'}`,
+        ws: true
+      },
     },
   },
 })

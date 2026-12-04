@@ -1,6 +1,8 @@
 import { createApp } from './app.js'
 import { loadConfig } from './config.js'
 import { createDatabase } from './database.js'
+import * as http from 'node:http'
+import { createWebSocketConnexion } from './signaling.js'
 
 const config = loadConfig()
 const db = createDatabase(config.DATABASE_URL)
@@ -12,8 +14,12 @@ const app = createApp({
   ping: () => db.ping(),
   corsOrigins: config.CORS_ORIGINS,
 })
-const server = app.listen(config.API_PORT, (err) => {
-  if (err) throw err
+
+const server = http.createServer(app)
+
+createWebSocketConnexion(server)
+
+server.listen(config.API_PORT, () => {
   console.log(`API listening on port ${config.API_PORT}`)
 })
 

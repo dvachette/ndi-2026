@@ -1,4 +1,5 @@
 import type { LiveRoom } from '@ndi-2026/shared'
+import { signalUrl } from './signal-url'
 
 const REFRESH_MS = 3000
 
@@ -7,8 +8,7 @@ const REFRESH_MS = 3000
  * quelques secondes. Renvoie la fonction qui arrête le suivi.
  */
 export function watchLobby(onRooms: (rooms: LiveRoom[]) => void, onError: () => void): () => void {
-  const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
-  const ws = new WebSocket(`${protocol}://${location.host}/signal`)
+  const ws = new WebSocket(signalUrl())
   let timer: ReturnType<typeof setInterval> | undefined
 
   const ask = () => ws.send(JSON.stringify({ type: 'list' }))

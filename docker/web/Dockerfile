@@ -21,6 +21,8 @@ RUN npm run build -w @ndi-2026/shared -w @ndi-2026/web
 FROM httpd:2.4
 # Allowed in the CSP connect-src (see app.conf); set at run time, empty when same origin
 ENV API_ORIGIN=""
+# Same origin as a WebSocket (wss://...), for the signaling server; derived from API_ORIGIN at start
+ENV API_WS_ORIGIN=""
 COPY docker/web/httpd/site.conf docker/web/httpd/app.conf conf/extra/
 RUN sed -i 's/^Listen 80$/Listen 8080/' conf/httpd.conf \
  && echo 'Include conf/extra/site.conf' >> conf/httpd.conf \
@@ -31,3 +33,5 @@ USER www-data
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
     CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 || exit 1"]
+# Firefox does not let an https:// CSP source cover wss://: derive it (https -> wss, http -> ws)
+CMD ["bash", "-c", "export API_WS_ORIGIN=\"${API_ORIGIN/#http/ws}\"; exec httpd-foreground"]

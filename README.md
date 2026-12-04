@@ -62,13 +62,17 @@ checks it out and runs `docker compose -f compose.yaml up -d --build --wait`.
 ### Server setup (once)
 
 1. Generate the CI key pair (anywhere): `ssh-keygen -t ed25519 -N '' -f ndi-2026-ci`
-2. On the server, from a checkout of this repository:
-   `sudo deploy/install.sh --ci-key "$(cat ndi-2026-ci.pub)"`.
-   It creates the `ndi2026` user (docker group), `/srv/ndi-2026/.env` (random database password)
-   and prints a GitHub deploy key to add (read-only) before running it again to clone the repo.
-3. GitHub, environment `production`, secrets: `DEPLOY_HOST`, `DEPLOY_USER` (`ndi2026`),
+2. On the server, as root (the script also works copied alone onto the server):
+   `sudo ./install.sh --ci-key "$(cat ndi-2026-ci.pub)"`.
+   It installs missing tools, creates the `deploy-ndi-2026` user (home, bash, no password,
+   docker group), clones the repository into `~deploy-ndi-2026/ndi-2026` (or takes over an
+   existing checkout), installs the deploy command and the restricted CI key, and writes
+   `<repo>/.env` (git-ignored, random database password). If GitHub refuses the clone, it prints
+   a deploy key to add (read-only) before running it again.
+3. GitHub, environment `production`, secrets: `DEPLOY_HOST`, `DEPLOY_USER` (`deploy-ndi-2026`),
    `DEPLOY_SSH_KEY` (content of `ndi-2026-ci`), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <host>`),
    optionally `DEPLOY_PORT`.
 4. nginx: one TLS vhost per domain, proxying to the host ports above.
 
-Manual deployment or rollback: `sudo -u ndi2026 ndi-2026-deploy /srv/ndi-2026 v1.2.2`.
+Manual deployment or rollback:
+`sudo -u deploy-ndi-2026 ndi-2026-deploy /home/deploy-ndi-2026/ndi-2026 v1.2.2`.

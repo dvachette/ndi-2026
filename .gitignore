@@ -4,3 +4,7 @@ coverage/
 *.tsbuildinfo
 *.log
 .env
+
+# Deployment state on the server (deploy/deploy.sh)
+/.deploy.lock
+/.deployed

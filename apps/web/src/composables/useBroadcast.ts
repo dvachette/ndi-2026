@@ -1,4 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { LiveAnnounce } from '@ndi-2026/shared'
 import { joinRoom, type P2P } from '@/p2p/p2p'
 import { toEnd, toFrame, toSnapshot, type GameMessage } from '@/p2p/protocol'
 import { useGameStore } from '@/stores/game'
@@ -25,6 +26,9 @@ export function useBroadcast() {
   let stopped = false
 
   const broadcast = (message: GameMessage) => p2p?.broadcast(message)
+  /** L'annuaire ne reçoit que le nom et l'état : de quoi trouver la partie, pas son contenu. */
+  const announce = (status: LiveAnnounce['status']) =>
+    p2p?.announce({ playerName: game.playerName, status })
 
   onMounted(async () => {
     try {
@@ -39,7 +43,7 @@ export function useBroadcast() {
     // Un spectateur arrive : il reçoit l'état actuel complet, puis suivra les frames
     p2p.onPeerJoined((peerId) => {
       spectators.value++
-      if (game.state) p2p?.send(peerId, toSnapshot(game.state, seq++))
+      if (game.state) p2p?.send(peerId, toSnapshot(game.state, seq++, game.messages))
     })
     p2p.onPeerLeft(() => {
       spectators.value = Math.max(0, spectators.value - 1)
@@ -48,17 +52,25 @@ export function useBroadcast() {
     unsubscribe = game.onGame((state, event) => {
       switch (event.type) {
         case 'start':
+          announce('playing')
+          broadcast(toSnapshot(state, seq++, game.messages))
+          lastFrameAt = -Infinity
+          break
         case 'level': // nouveau labyrinthe : tout le monde repart d'un snapshot
-          broadcast(toSnapshot(state, seq++))
+          broadcast(toSnapshot(state, seq++, game.messages))
           lastFrameAt = -Infinity
           break
         case 'tick':
           if (event.now - lastFrameAt < FRAME_INTERVAL_MS) return
           lastFrameAt = event.now
-          broadcast(toFrame(state, seq++))
+          broadcast(toFrame(state, seq++, game.messages))
           break
         case 'gameover':
+          announce('ended')
+          broadcast(toEnd(state, seq++))
+          break
         case 'quit':
+          announce('waiting')
           broadcast(toEnd(state, seq++))
           break
       }

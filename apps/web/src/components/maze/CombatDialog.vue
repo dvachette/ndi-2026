@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import type { HudCombat } from '@/stores/game'
 
-const props = defineProps<{ combat: HudCombat }>()
+/** readonly : vue spectateur, on voit les choix sans pouvoir répondre. */
+const props = defineProps<{ combat: HudCombat; readonly?: boolean }>()
 const emit = defineEmits<{
   (e: 'answer', year: number): void
   (e: 'close'): void
@@ -22,6 +23,7 @@ const correct = computed(() => props.combat.answer === props.combat.card.year)
         v-for="year in combat.options"
         :key="year"
         type="button"
+        :disabled="readonly"
         @click="emit('answer', year)"
       >
         {{ year }}
@@ -33,7 +35,9 @@ const correct = computed(() => props.combat.answer === props.combat.card.year)
         {{ correct ? 'Bonne réponse !' : `Raté : c’était en ${combat.card.year}.` }}
       </p>
       <p class="summary">{{ combat.card.summary }}</p>
-      <button type="button" class="continue" autofocus @click="emit('close')">Continuer</button>
+      <button v-if="!readonly" type="button" class="continue" autofocus @click="emit('close')">
+        Continuer
+      </button>
     </template>
   </div>
 </template>
@@ -77,10 +81,14 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
-button:hover,
+button:not(:disabled):hover,
 button:focus-visible {
   background: #2c2f45;
   color: #fff;
+}
+button:disabled {
+  color: inherit;
+  cursor: default;
 }
 .verdict {
   font-weight: 700;

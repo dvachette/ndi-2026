@@ -1,3 +1,5 @@
+import type { LiveAnnounce } from '@ndi-2026/shared'
+
 type Json = unknown
 type MessageHandler = (from: string, data: Json) => void
 type PeerHandler = (peerId: string) => void
@@ -21,6 +23,8 @@ export interface P2P {
   onMessage(handler: MessageHandler): void
   onPeerJoined(handler: PeerHandler): void
   onPeerLeft(handler: PeerHandler): void
+  /** Hôte seulement : met à jour l'annuaire des parties en direct (passe par le serveur, pas en P2P). */
+  announce(live: LiveAnnounce): void
   leave(): void
 }
 
@@ -43,10 +47,14 @@ export function joinRoom(room: string): Promise<P2P> {
     }
 
     const setupChannel = (peerId: string, channel: RTCDataChannel) => {
-      channel.onopen = () => {
+      const markOpen = () => {
+        if (channels.get(peerId) === channel) return // déjà signalé
         channels.set(peerId, channel)
         for (const handler of joinedHandlers) handler(peerId)
       }
+      channel.onopen = markOpen
+      // Côté ondatachannel, le canal peut arriver déjà ouvert : onopen ne se déclencherait jamais
+      if (channel.readyState === 'open') markOpen()
       channel.onmessage = (e) => {
         const data: Json = JSON.parse(e.data)
         for (const handler of messageHandlers) handler(peerId, data)
@@ -95,6 +103,9 @@ export function joinRoom(room: string): Promise<P2P> {
       },
       onPeerLeft(handler) {
         leftHandlers.push(handler)
+      },
+      announce(live) {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'announce', live }))
       },
       leave() {
         for (const pc of peers.values()) pc.close()

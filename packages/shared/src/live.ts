@@ -1,6 +1,6 @@
 // Annuaire des parties en direct, tenu par le serveur de signaling.
 // Il ne contient que de quoi trouver une partie : le jeu lui-même passe en pair-à-pair.
-import { z } from 'zod'
+import { z } from './zod.js'
 import { playerNameSchema } from './scores.js'
 
 export const liveStatusSchema = z.enum(['waiting', 'playing', 'ended'])

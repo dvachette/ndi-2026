@@ -1,6 +1,6 @@
 // Anonymous speedrun leaderboard: a free name, no account.
 // Ranking: most cards collected in the run, then the fastest time (ties between 100% runs).
-import { z } from 'zod'
+import { z } from './zod.js'
 
 export const PLAYER_NAME_MAX = 20
 

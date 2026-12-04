@@ -1,5 +1,5 @@
 // Maze contracts and the perfect-maze generator, used by the web game and the API.
-import { z } from 'zod'
+import { z } from './zod.js'
 
 export const mazeSideSchema = z.enum(['NORTH', 'SOUTH', 'EAST', 'WEST', 'NONE'])
 

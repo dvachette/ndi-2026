@@ -1,9 +1,5 @@
 // Code shared by the API and the web app: data contracts and validation schemas.
-import { z } from 'zod'
-
-// No code generation: zod would otherwise probe `new Function`, which the web app's CSP blocks
-// (and reports in the console). Parsing stays fast enough for these small payloads.
-z.config({ jitless: true })
+import { z } from './zod.js'
 
 export const itemInputSchema = z.object({
   title: z

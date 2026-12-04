@@ -59,32 +59,42 @@ onMounted(load)
 
 <style scoped>
 h2 {
-  margin: 1.5rem 0 0.5rem;
+  margin: 2.5rem 0 0.75rem;
 }
 .muted {
-  color: #6b6f85;
+  color: var(--on-wall-muted);
 }
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  border-top: 2px solid var(--brass-deep);
+  border-bottom: 2px solid var(--brass-deep);
+}
+th {
+  color: var(--brass-light);
+  font-family: var(--serif);
+  font-weight: 600;
 }
 th,
 td {
-  padding: 0.3rem 0.5rem;
-  border-bottom: 1px solid #e3dccb;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--wall-line);
   text-align: left;
+}
+td:first-child {
+  color: var(--on-wall-muted);
+  font-family: var(--serif);
 }
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .complete {
-  color: #1f7a3a;
+  color: var(--good-on-wall);
   font-weight: 700;
 }
 tr.me {
-  background: #fdf0c8;
+  background: rgb(201 162 74 / 0.18);
   font-weight: 700;
 }
 </style>

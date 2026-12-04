@@ -24,113 +24,125 @@ function reset(): void {
 <template>
   <section aria-labelledby="museum-title">
     <header>
-      <h2 id="museum-title">Votre musée des réussites</h2>
-      <span class="count">{{ ownedCount }} / {{ cards.length }} cartes</span>
+      <h2 id="museum-title">Votre musée</h2>
+      <span class="count">{{ ownedCount }} œuvres exposées sur {{ cards.length }}</span>
       <button v-if="ownedCount > 0" type="button" class="reset" @click="reset">Vider</button>
     </header>
     <p class="hint">
-      Toutes les cartes trouvées au fil de vos parties, gardées sur cet appareil. Elles ne comptent
-      pas pour le classement (chaque partie repart de zéro), mais les monstres peuvent vous
-      interroger sur les inventions réelles qui y sont exposées.
+      Les cartes trouvées au fil de vos parties, gardées sur cet appareil. Elles ne comptent pas
+      pour le classement (chaque partie repart de zéro), mais les monstres peuvent vous interroger
+      sur les inventions réelles exposées ici.
     </p>
     <ul>
       <li
         v-for="{ card, owned } in cards"
         :key="card.id"
-        :class="['card', { locked: !owned, prospective: card.era === 'prospective' }]"
+        :class="['cartel', { locked: !owned, prospective: card.era === 'prospective' }]"
       >
-        <div class="meta">
-          <span class="year">{{ card.year }}</span>
-          <span v-if="owned" class="field">{{ card.field }}</span>
-        </div>
+        <span class="year">{{ card.year }}</span>
         <template v-if="owned">
           <h3>{{ card.title }}</h3>
-          <p>{{ card.summary }}</p>
+          <p class="field">{{ card.field }}</p>
+          <p class="summary">{{ card.summary }}</p>
           <p v-if="card.era === 'prospective'" class="badge">Prospective : fiction</p>
         </template>
-        <p v-else class="unknown">???</p>
+        <p v-else class="unknown">Emplacement vide : œuvre à découvrir</p>
       </li>
     </ul>
   </section>
 </template>
 
 <style scoped>
-.hint {
-  margin: 0 0 0.75rem;
-  color: #4a4e63;
-  font-size: 0.9rem;
-}
 header {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   align-items: baseline;
+  margin-top: 2.5rem;
 }
 h2 {
-  margin: 1.5rem 0 0.75rem;
+  margin: 0;
 }
 .count {
-  color: #6b6f85;
+  color: var(--brass-light);
+  font-family: var(--serif);
+  font-style: italic;
 }
 .reset {
   margin-left: auto;
   border: none;
   background: none;
-  color: #6b6f85;
+  color: var(--on-wall-muted);
   text-decoration: underline;
   cursor: pointer;
 }
+.hint {
+  max-width: 44rem;
+  margin: 0.5rem 0 1.25rem;
+  color: var(--on-wall-muted);
+}
 ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 1rem;
   padding: 0;
   list-style: none;
 }
-.card {
-  padding: 0.75rem;
-  border: 2px solid #d9a521;
-  border-radius: 0.5rem;
-  background: #fbf7ee;
-  color: #1d1f2b;
+.cartel {
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 1px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0.6rem 1.2rem rgb(0 0 0 / 0.35);
 }
-.card.prospective {
-  border-style: dashed;
-  border-color: #8e5bd9;
+.cartel.prospective {
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 10px, rgb(141 109 38 / 0.07) 10px 20px),
+    var(--paper);
 }
-.card.locked {
-  border: 2px dashed #b8b2a3;
-  background: #f1ede4;
-  color: #8a8578;
-}
-.meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  font-weight: 600;
+.cartel.locked {
+  border: 1px dashed var(--wall-line);
+  background: transparent;
+  box-shadow: none;
+  color: var(--on-wall-muted);
 }
 .year {
-  font-variant-numeric: tabular-nums;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  color: var(--brass-deep);
 }
-.field {
-  color: #6b6f85;
+.locked .year {
+  color: var(--wall-line);
 }
 h3 {
-  margin: 0.35rem 0;
-  font-size: 0.95rem;
+  margin: 0.4rem 0 0.1rem;
+  font-size: 1.05rem;
 }
 p {
   margin: 0;
+}
+.field {
+  color: var(--ink-muted);
   font-size: 0.8rem;
-  line-height: 1.35;
+  font-style: italic;
+}
+.summary {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 .badge {
-  margin-top: 0.5rem;
-  color: #8e5bd9;
+  margin-top: 0.6rem;
+  color: var(--brass-deep);
+  font-size: 0.8rem;
   font-weight: 600;
 }
 .unknown {
-  margin-top: 0.35rem;
-  font-size: 1.25rem;
-  letter-spacing: 0.2em;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  font-style: italic;
 }
 </style>

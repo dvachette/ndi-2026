@@ -157,7 +157,7 @@ onUnmounted(() => {
 
 <template>
   <p class="back"><RouterLink to="/watch">← Toutes les parties en direct</RouterLink></p>
-  <h1>👀 Spectateur</h1>
+  <h1>Spectateur</h1>
   <p class="muted">
     Partie <code>{{ room }}</code> — reçue directement depuis le navigateur du joueur, en
     pair-à-pair.
@@ -175,8 +175,8 @@ onUnmounted(() => {
     <span class="hearts" :aria-label="`${view.hp} cœurs sur ${MAX_HP}`">
       <span v-for="(full, i) in hearts" :key="i" :class="{ empty: !full }">♥</span>
     </span>
-    <span class="timer" aria-label="Chrono">⏱ {{ formatDuration(view.elapsed) }}</span>
-    <span>🃏 Partie : {{ view.cards.length }}/{{ CARDS.length }}</span>
+    <span class="timer" aria-label="Chrono">{{ formatDuration(view.elapsed) }}</span>
+    <span>Cartes {{ view.cards.length }}/{{ CARDS.length }}</span>
     <span>Coffres : {{ view.chestsLeft }}</span>
     <span>Monstres : {{ view.monstersLeft }}</span>
     <span
@@ -185,12 +185,12 @@ onUnmounted(() => {
       :class="['effect', effect.kind]"
       :title="effect.description"
     >
-      {{ effect.icon }} {{ effect.label }} {{ effect.secondsLeft }}s
+      {{ effect.icon }} {{ effect.label }} {{ effect.secondsLeft }} s
     </span>
   </div>
 
   <div class="stage">
-    <canvas ref="canvas" width="720" height="480"></canvas>
+    <canvas ref="canvas" width="960" height="560"></canvas>
     <div v-if="status === 'ended'" class="overlay">
       <div class="gameover">
         <h2>{{ completed ? 'Collection complète !' : 'Partie terminée' }}</h2>
@@ -235,83 +235,98 @@ onUnmounted(() => {
 
 <style scoped>
 .back {
-  margin: 0;
+  margin: 1.25rem 0 0;
   font-size: 0.9rem;
 }
 .muted {
-  color: #4a4e63;
+  color: var(--on-wall-muted);
 }
 .error {
-  color: #a02a30;
+  color: var(--bad-on-wall);
 }
 .hud {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  gap: 0.4rem 1.5rem;
   align-items: center;
-  margin-bottom: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--brass-deep);
+  border-radius: 2px;
+  background: var(--wall-deep);
   font-weight: 600;
 }
 .hearts {
-  color: #c8353c;
+  color: #e0565e;
   font-size: 1.2rem;
   letter-spacing: 0.1em;
 }
 .hearts .empty {
-  color: #cfc8b8;
+  color: var(--wall-line);
 }
 .timer {
-  font-variant-numeric: tabular-nums;
+  color: var(--brass-light);
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .effect {
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  border-radius: 2px;
   font-size: 0.85rem;
 }
 .effect.bonus {
-  background: #d8f0dd;
-  color: #1f7a3a;
+  background: #cfe9d7;
+  color: #1f5c35;
 }
 .effect.malus {
-  background: #f8d9da;
-  color: #a02a30;
+  background: #f3d2d4;
+  color: #8a2730;
 }
 .effect.neutral {
-  background: #e7defa;
-  color: #5a3a96;
+  background: #e4dcf3;
+  color: #4d3480;
 }
 .stage {
   position: relative;
-  width: fit-content;
-  max-width: 100%;
+  margin-top: 0.75rem;
+  padding: 6px;
+  border-radius: 3px;
+  background: linear-gradient(145deg, var(--brass-light), var(--brass-deep) 55%, var(--brass));
+  box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.5);
 }
 canvas {
   display: block;
-  max-width: 100%;
-  border-radius: 0.5rem;
-  background: #0d0e14;
+  width: 100%;
+  height: auto;
+  background: #0f1a18;
 }
 .overlay {
   position: absolute;
-  inset: 0;
+  inset: 6px;
   display: grid;
   place-items: center;
   padding: 1rem;
-  border-radius: 0.5rem;
-  background: rgb(13 14 20 / 0.7);
+  overflow: auto;
+  background: rgb(10 18 16 / 0.7);
 }
 .gameover {
   padding: 1.5rem 2rem;
-  border-radius: 0.75rem;
-  background: #fbf7ee;
+  border: 1px solid var(--brass-deep);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
   text-align: center;
+}
+.gameover .muted {
+  color: var(--ink-muted);
 }
 .log {
   min-height: 7.5rem;
   margin: 0.75rem 0 0;
   padding: 0;
   list-style: none;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
 }
 .log li {
   padding: 0.15rem 0;
@@ -320,49 +335,59 @@ canvas {
   opacity: 0.6;
 }
 .log .good {
-  color: #1f7a3a;
+  color: var(--good-on-wall);
 }
 .log .bad {
-  color: #a02a30;
+  color: var(--bad-on-wall);
 }
 .log .info {
-  color: #4a4e63;
+  color: var(--on-wall-muted);
 }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0.75rem;
+  gap: 1rem;
   padding: 0;
   list-style: none;
 }
 .card {
-  padding: 0.75rem 1rem;
-  border-radius: 0.6rem;
-  background: #fbf7ee;
-  border: 2px solid transparent;
+  padding: 0.9rem 1rem;
+  border-top: 3px solid transparent;
+  border-radius: 1px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0.6rem 1.2rem rgb(0 0 0 / 0.35);
 }
 .card.latest {
-  border-color: #d9a521;
+  border-top-color: var(--brass);
 }
 .card.prospective {
-  background: #f1ecfb;
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 10px, rgb(141 109 38 / 0.07) 10px 20px),
+    var(--paper);
 }
 .card h3 {
   margin: 0.25rem 0;
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
 .card p {
   margin: 0;
   font-size: 0.85rem;
-  color: #4a4e63;
+  color: var(--ink-muted);
 }
 .meta {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-style: italic;
 }
 .year {
-  color: #1f8a8a;
+  color: var(--brass-deep);
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
 }
 </style>

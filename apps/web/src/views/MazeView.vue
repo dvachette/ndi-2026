@@ -51,78 +51,87 @@ function play(): void {
 </script>
 
 <template>
-  <h1>Le labyrinthe des inventions</h1>
-  <p class="intro">
-    Speedrun : ouvrez les coffres pour réunir toutes les grandes réussites de l’humanité (2006–2046)
-    le plus vite possible. Chaque partie repart de zéro : seules les cartes trouvées pendant la
-    partie comptent pour le classement, qui départage les collections complètes au chrono. Elles
-    rejoignent aussi votre musée (en bas de page), qui garde tout ce que vous avez trouvé au fil des
-    parties. Les monstres vous interrogent sur une invention réelle que vous connaissez déjà :
-    chaque victoire rapporte un jeton, à parier sur un coffre pour 0 à 2 cartes en plus. Méfiez-vous
-    des portails. Déplacement : flèches ou ZQSD.
-  </p>
+  <template v-if="!hud">
+    <section class="entrance" aria-labelledby="entrance-title">
+      <div class="rules">
+        <h1 id="entrance-title">Retrouvez les réussites de l’Humanité</h1>
+        <p class="lede">
+          31 inventions, de 2006 à 2046, sont cachées dans le labyrinthe. Réunissez-les toutes le
+          plus vite possible : le chrono départage les collections complètes.
+        </p>
+        <dl>
+          <dt>Coffres</dt>
+          <dd>Chacun contient une carte que vous n’avez pas encore.</dd>
+          <dt>Monstres</dt>
+          <dd>
+            Ils vous demandent la date d’une invention réelle que vous connaissez. Bonne réponse :
+            un jeton. Mauvaise : un cœur en moins.
+          </dd>
+          <dt>Jetons</dt>
+          <dd>À parier sur un coffre ouvert : 0, 1 ou 2 cartes en plus.</dd>
+          <dt>Portails</dt>
+          <dd>Leur effet reste caché jusqu’à ce que vous les franchissiez.</dd>
+          <dt>Sortie</dt>
+          <dd>Un labyrinthe plus grand, avec de nouveaux coffres.</dd>
+        </dl>
+        <p class="keys">Déplacement : flèches ou ZQSD.</p>
+      </div>
 
-  <p class="watch">
-    <template v-if="broadcastError">
-      <span class="error">Mode spectateur indisponible : {{ broadcastError }}</span>
-    </template>
-    <template v-else>
-      👀 Lien spectateur (en pair-à-pair) :
-      <a :href="watchUrl" target="_blank" rel="noopener">{{ watchUrl }}</a>
-      — {{ spectators }} spectateur{{ spectators > 1 ? 's' : '' }}
-    </template>
-  </p>
-
-  <form v-if="!hud" class="start" @submit.prevent="play">
-    <label>
-      Votre nom (affiché dans le classement)
-      <input
-        v-model="name"
-        type="text"
-        :maxlength="PLAYER_NAME_MAX"
-        autocomplete="nickname"
-        required
-        :aria-invalid="nameError !== null"
-        aria-describedby="name-help"
-      />
-    </label>
-    <p id="name-help" :class="nameError ? 'error' : 'muted'">
-      {{ nameError ?? 'Aucun compte : seul ce nom est enregistré avec votre score.' }}
-    </p>
-    <button type="submit">Jouer</button>
-  </form>
+      <form class="ticket" @submit.prevent="play">
+        <h2>Billet d’entrée</h2>
+        <label for="player-name">Votre nom, affiché dans le classement</label>
+        <input
+          id="player-name"
+          v-model="name"
+          type="text"
+          :maxlength="PLAYER_NAME_MAX"
+          autocomplete="nickname"
+          required
+          :aria-invalid="nameError !== null"
+          aria-describedby="name-help"
+        />
+        <p id="name-help" :class="nameError ? 'error' : 'muted'">
+          {{ nameError ?? 'Aucun compte : seul ce nom est enregistré avec votre score.' }}
+        </p>
+        <button type="submit">Entrer dans le labyrinthe</button>
+      </form>
+    </section>
+  </template>
 
   <template v-else>
-    <div class="hud" aria-live="polite">
+    <div class="plaque" aria-live="polite">
       <span>Niveau {{ hud.level }}</span>
       <span class="hearts" :aria-label="`${hud.hp} cœurs sur ${hud.maxHp}`">
         <span v-for="(full, i) in hearts" :key="i" :class="{ empty: !full }">♥</span>
       </span>
-      <span class="timer" aria-label="Chrono">⏱ {{ formatDuration(hud.elapsed) }}</span>
+      <span class="timer" aria-label="Chrono">{{ formatDuration(hud.elapsed) }}</span>
       <span title="Cartes trouvées pendant cette partie : elles seules comptent pour le classement">
-        🃏 Partie : {{ hud.cards }}/{{ hud.totalCards }}
+        Cartes {{ hud.cards }}/{{ hud.totalCards }}
       </span>
-      <span title="Gagnés contre les monstres, à parier sur un coffre">🪙 {{ hud.tokens }}</span>
-      <span>Coffres : {{ hud.chestsLeft }}</span>
-      <span>Monstres : {{ hud.monstersLeft }}</span>
+      <span title="Gagnés contre les monstres, à parier sur un coffre">
+        {{ hud.tokens }} jeton{{ hud.tokens > 1 ? 's' : '' }}
+      </span>
+      <span class="muted">{{ hud.chestsLeft }} coffres, {{ hud.monstersLeft }} monstres</span>
+      <span class="actions">
+        <button type="button" class="small" @click="leave('restart', $event)">Recommencer</button>
+        <button type="button" class="small secondary" @click="leave('quit', $event)">
+          Quitter
+        </button>
+      </span>
+    </div>
+    <div v-if="hud.effects.length" class="effects" aria-live="polite">
       <span
         v-for="effect in hud.effects"
         :key="effect.id"
         :class="['effect', effect.kind]"
         :title="effect.description"
       >
-        {{ effect.icon }} {{ effect.label }} {{ effect.secondsLeft }}s
-      </span>
-      <span class="hud-actions">
-        <button type="button" class="small" @click="leave('restart', $event)">↻ Recommencer</button>
-        <button type="button" class="small secondary" @click="leave('quit', $event)">
-          Quitter
-        </button>
+        {{ effect.icon }} {{ effect.label }} {{ effect.secondsLeft }} s
       </span>
     </div>
 
-    <div class="stage">
-      <canvas ref="canvas" width="720" height="480"></canvas>
+    <div class="showcase">
+      <canvas ref="canvas" width="960" height="560"></canvas>
       <div v-if="hud.combat" class="overlay">
         <CombatDialog :combat="hud.combat" @answer="answer" @close="closeFight" />
       </div>
@@ -132,12 +141,12 @@ function play(): void {
       <div v-else-if="hud.status === 'gameover'" class="overlay">
         <div class="gameover" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
           <h2 id="gameover-title">
-            {{ hud.completed ? 'Collection complète !' : 'Plus de cœurs…' }}
+            {{ hud.completed ? 'Collection complète' : 'Plus de cœurs' }}
           </h2>
           <p class="final-score">
             {{
               hud.completed
-                ? `⏱ ${formatDuration(hud.elapsed)}`
+                ? formatDuration(hud.elapsed)
                 : `${hud.cards}/${hud.totalCards} cartes dans la partie`
             }}
           </p>
@@ -148,7 +157,7 @@ function play(): void {
           <p>Niveau {{ hud.level }}, {{ hud.defeated }} monstre(s) vaincu(s).</p>
           <p v-if="scoreStatus.state === 'sending'" class="muted">Envoi du score…</p>
           <p v-else-if="scoreStatus.state === 'sent'">
-            {{ scoreStatus.result.rank === 1 ? 'Nouveau record ! ' : '' }}Vous êtes
+            {{ scoreStatus.result.rank === 1 ? 'Nouveau record. ' : '' }}Vous êtes
             <strong>{{ scoreStatus.result.rank }}<sup>e</sup></strong> du classement.
           </p>
           <p v-else-if="scoreStatus.state === 'error'" class="error">
@@ -167,153 +176,254 @@ function play(): void {
     </ul>
   </template>
 
+  <p class="watch">
+    <template v-if="broadcastError">
+      <span class="error">Mode spectateur indisponible : {{ broadcastError }}</span>
+    </template>
+    <template v-else>
+      Faites suivre votre partie en direct :
+      <a :href="watchUrl" target="_blank" rel="noopener">{{ watchUrl }}</a>
+      ({{ spectators }} spectateur{{ spectators > 1 ? 's' : '' }})
+    </template>
+  </p>
+
   <LeaderboardTable :highlight-id="submittedId" />
 
   <CardCollection />
 </template>
 
 <style scoped>
-.intro,
 .muted {
-  color: #4a4e63;
+  color: var(--on-wall-muted);
 }
 .error {
-  color: #a02a30;
+  color: var(--bad-on-wall);
 }
-.watch {
-  margin: 0 0 0.75rem;
-  font-size: 0.9rem;
-  color: #4a4e63;
+
+/* Entrance: the rules on the wall, the ticket on paper */
+.entrance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  gap: 2rem 3rem;
+  align-items: start;
+  margin-top: 1.5rem;
 }
-.start {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  max-width: 26rem;
-  padding: 1.25rem;
-  border-radius: 0.75rem;
-  background: #fbf7ee;
+.rules h1 {
+  margin-top: 0;
 }
-.start label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+.lede {
+  max-width: 36rem;
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  line-height: 1.55;
+}
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.25rem;
+  max-width: 38rem;
+  margin: 1.5rem 0;
+}
+dt {
+  color: var(--brass-light);
+  font-family: var(--serif);
   font-weight: 600;
 }
-.start input[type='text'] {
-  padding: 0.45rem 0.6rem;
-  border: 2px solid #2c2f45;
-  border-radius: 0.4rem;
-  font: inherit;
+dd {
+  margin: 0;
+  color: var(--on-wall);
 }
-.start p {
+.keys {
+  color: var(--on-wall-muted);
+}
+.ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  border: 1px solid var(--brass-deep);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1rem 2rem rgb(0 0 0 / 0.4);
+}
+.ticket h2 {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--paper-line);
+}
+.ticket label {
+  font-weight: 600;
+}
+.ticket input {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--ink);
+}
+.ticket p {
   margin: 0;
   font-size: 0.85rem;
 }
+.ticket .muted {
+  color: var(--ink-muted);
+}
+.ticket .error {
+  color: var(--bad);
+}
+.ticket button {
+  margin-top: 0.5rem;
+}
+
 button {
-  padding: 0.5rem 1.5rem;
-  border: none;
-  border-radius: 0.5rem;
-  background: #1f8a8a;
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
+  padding: 0.55rem 1.25rem;
+  border: 1px solid var(--brass);
+  border-radius: 2px;
+  background: var(--brass);
+  color: var(--wall-deep);
+  font-weight: 700;
   cursor: pointer;
 }
-.start button {
-  align-self: flex-start;
+button:hover {
+  border-color: var(--brass-light);
+  background: var(--brass-light);
+}
+button.secondary {
+  background: transparent;
+  color: var(--brass-light);
+}
+button.secondary:hover {
+  background: rgb(201 162 74 / 0.15);
 }
 button.small {
   padding: 0.25rem 0.75rem;
   font-size: 0.85rem;
 }
-.hud-actions {
-  display: flex;
-  gap: 0.5rem;
-  margin-left: auto;
-}
-button.secondary {
-  background: #e3dccb;
-  color: #1d1f2b;
-}
-.hud {
+
+/* In-game plaque */
+.plaque {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  gap: 0.4rem 1.5rem;
   align-items: center;
-  margin-bottom: 0.5rem;
+  margin-top: 1.5rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--brass-deep);
+  border-radius: 2px;
+  background: var(--wall-deep);
   font-weight: 600;
 }
 .hearts {
-  color: #c8353c;
+  color: #e0565e;
   font-size: 1.2rem;
   letter-spacing: 0.1em;
 }
 .hearts .empty {
-  color: #cfc8b8;
+  color: var(--wall-line);
 }
 .timer {
-  font-variant-numeric: tabular-nums;
+  color: var(--brass-light);
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.plaque .actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 .effect {
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  border-radius: 2px;
   font-size: 0.85rem;
+  font-weight: 600;
 }
 .effect.bonus {
-  background: #d8f0dd;
-  color: #1f7a3a;
+  background: #cfe9d7;
+  color: #1f5c35;
 }
 .effect.malus {
-  background: #f8d9da;
-  color: #a02a30;
+  background: #f3d2d4;
+  color: #8a2730;
 }
 .effect.neutral {
-  background: #e7defa;
-  color: #5a3a96;
+  background: #e4dcf3;
+  color: #4d3480;
 }
-.stage {
+
+/* The game, in a brass-framed showcase */
+.showcase {
   position: relative;
-  width: fit-content;
-  max-width: 100%;
+  margin-top: 0.75rem;
+  padding: 6px;
+  border-radius: 3px;
+  background: linear-gradient(145deg, var(--brass-light), var(--brass-deep) 55%, var(--brass));
+  box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.5);
 }
 canvas {
   display: block;
-  max-width: 100%;
-  border-radius: 0.5rem;
-  background: #0d0e14;
+  width: 100%;
+  height: auto;
+  background: #0f1a18;
 }
 .overlay {
   position: absolute;
-  inset: 0;
+  inset: 6px;
   display: grid;
   place-items: center;
   padding: 1rem;
-  border-radius: 0.5rem;
-  background: rgb(13 14 20 / 0.7);
+  overflow: auto;
+  background: rgb(10 18 16 / 0.7);
 }
 .gameover {
+  width: min(26rem, 100%);
   padding: 1.5rem 2rem;
-  border-radius: 0.75rem;
-  background: #fbf7ee;
+  border: 1px solid var(--brass-deep);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
   text-align: center;
+}
+.gameover h2 {
+  margin: 0;
+}
+.gameover .muted {
+  color: var(--ink-muted);
+}
+.gameover .error {
+  color: var(--bad);
 }
 .final-score {
   margin: 0.25rem 0;
-  font-size: 1.6rem;
-  font-weight: 700;
+  color: var(--brass-deep);
+  font-family: var(--serif);
+  font-size: 2rem;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
 }
-.actions {
+.gameover .actions {
   display: flex;
   gap: 0.75rem;
   justify-content: center;
 }
+.gameover button.secondary {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
 .log {
   min-height: 7.5rem;
   margin: 0.75rem 0 0;
   padding: 0;
   list-style: none;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
 }
 .log li {
   padding: 0.15rem 0;
@@ -322,12 +432,30 @@ canvas {
   opacity: 0.6;
 }
 .log .good {
-  color: #1f7a3a;
+  color: var(--good-on-wall);
 }
 .log .bad {
-  color: #a02a30;
+  color: var(--bad-on-wall);
 }
 .log .info {
-  color: #4a4e63;
+  color: var(--on-wall-muted);
+}
+.watch {
+  margin: 1rem 0 0;
+  color: var(--on-wall-muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 48rem) {
+  .entrance {
+    grid-template-columns: 1fr;
+  }
+  dl {
+    grid-template-columns: 1fr;
+  }
+  dd {
+    margin-bottom: 0.4rem;
+  }
 }
 </style>

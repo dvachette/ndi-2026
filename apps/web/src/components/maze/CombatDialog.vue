@@ -14,9 +14,9 @@ const correct = computed(() => props.combat.answer === props.combat.card.year)
 
 <template>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="combat-title">
-    <p class="kicker">Un monstre vous barre la route !</p>
+    <p class="kicker">Un monstre vous barre la route</p>
     <h2 id="combat-title">En quelle année ?</h2>
-    <p class="card-title">« {{ combat.card.title }} »</p>
+    <p class="card-title">{{ combat.card.title }}</p>
 
     <div v-if="combat.answer === null" class="options">
       <button
@@ -32,7 +32,7 @@ const correct = computed(() => props.combat.answer === props.combat.card.year)
 
     <template v-else>
       <p :class="['verdict', correct ? 'good' : 'bad']">
-        {{ correct ? 'Bonne réponse !' : `Raté : c’était en ${combat.card.year}.` }}
+        {{ correct ? 'Bonne réponse : un jeton gagné.' : `Raté : c’était en ${combat.card.year}.` }}
       </p>
       <p class="summary">{{ combat.card.summary }}</p>
       <button v-if="!readonly" type="button" class="continue" autofocus @click="emit('close')">
@@ -44,27 +44,30 @@ const correct = computed(() => props.combat.answer === props.combat.card.year)
 
 <style scoped>
 .dialog {
-  max-width: 26rem;
-  padding: 1.5rem;
-  border-radius: 0.75rem;
-  background: #fbf7ee;
-  color: #1d1f2b;
-  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.5);
+  width: min(28rem, 100%);
+  padding: 1.5rem 1.75rem;
+  border: 1px solid var(--brass-deep);
+  border-top: 4px solid var(--bad);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.55);
   text-align: center;
 }
 .kicker {
   margin: 0;
-  color: #c8353c;
-  font-size: 0.85rem;
+  color: var(--bad);
+  font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 h2 {
-  margin: 0.25rem 0;
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.6rem;
 }
 .card-title {
-  font-size: 1.1rem;
+  margin: 0 0 1.25rem;
+  font-family: var(--serif);
+  font-size: 1.2rem;
   font-style: italic;
 }
 .options {
@@ -74,33 +77,40 @@ h2 {
 }
 button {
   padding: 0.5rem 1.25rem;
-  border: 2px solid #2c2f45;
-  border-radius: 0.5rem;
-  background: #fff;
-  font: inherit;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.15rem;
   font-weight: 600;
+  font-variant-numeric: lining-nums;
   cursor: pointer;
 }
 button:not(:disabled):hover,
 button:focus-visible {
-  background: #2c2f45;
-  color: #fff;
+  background: var(--ink);
+  color: var(--paper);
 }
 button:disabled {
-  color: inherit;
   cursor: default;
+}
+button.continue {
+  font-family: var(--sans);
+  font-size: 1rem;
 }
 .verdict {
   font-weight: 700;
 }
 .good {
-  color: #1f7a3a;
+  color: var(--good);
 }
 .bad {
-  color: #c8353c;
+  color: var(--bad);
 }
 .summary {
   font-size: 0.95rem;
-  line-height: 1.4;
+  line-height: 1.5;
+  text-align: left;
 }
 </style>

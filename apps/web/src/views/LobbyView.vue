@@ -5,9 +5,9 @@ import type { LiveRoom, LiveStatus } from '@ndi-2026/shared'
 import { watchLobby } from '@/p2p/lobby'
 
 const STATUS_LABEL: Record<LiveStatus, string> = {
-  playing: '🟢 En jeu',
-  ended: '🏁 Partie finie',
-  waiting: '⏸ En pause',
+  playing: 'En jeu',
+  ended: 'Partie finie',
+  waiting: 'En pause',
 }
 // Les parties en cours d'abord
 const STATUS_ORDER: Record<LiveStatus, number> = { playing: 0, ended: 1, waiting: 2 }
@@ -50,7 +50,7 @@ onUnmounted(() => stop?.())
 </script>
 
 <template>
-  <h1>👀 Parties en direct</h1>
+  <h1>Parties en direct</h1>
   <p class="muted">
     Choisissez un joueur à regarder. Le serveur ne sert qu’à vous le présenter : la partie arrive
     ensuite directement depuis son navigateur, en pair-à-pair.
@@ -76,10 +76,9 @@ onUnmounted(() => stop?.())
         <strong class="name">{{ r.playerName }}</strong>
         <span :class="['status', r.status]">{{ STATUS_LABEL[r.status] }}</span>
         <span class="muted">
-          {{ r.spectators }} spectateur{{ r.spectators > 1 ? 's' : '' }} ·
-          {{ sinceLabel(r.since) }}
+          {{ r.spectators }} spectateur{{ r.spectators > 1 ? 's' : '' }}, {{ sinceLabel(r.since) }}
         </span>
-        <span class="cta">Regarder →</span>
+        <span class="cta">Regarder</span>
       </RouterLink>
     </li>
   </ul>
@@ -87,29 +86,30 @@ onUnmounted(() => stop?.())
 
 <style scoped>
 .muted {
-  color: #4a4e63;
+  color: var(--on-wall-muted);
 }
 .error {
-  color: #a02a30;
+  color: var(--bad-on-wall);
 }
 .search {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
   max-width: 26rem;
-  margin: 1rem 0;
+  margin: 1.25rem 0;
   font-weight: 600;
 }
 .search input {
-  padding: 0.45rem 0.6rem;
-  border: 2px solid #2c2f45;
-  border-radius: 0.4rem;
-  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--brass-deep);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--ink);
 }
 .rooms {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
   padding: 0;
   list-style: none;
 }
@@ -118,29 +118,36 @@ onUnmounted(() => stop?.())
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
   align-items: baseline;
-  padding: 0.75rem 1rem;
-  border-radius: 0.6rem;
-  background: #fbf7ee;
-  color: inherit;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--brass);
+  border-radius: 1px;
+  background: var(--paper);
+  color: var(--ink);
   text-decoration: none;
+  box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 0.3);
 }
 .room:hover,
 .room:focus-visible {
-  outline: 2px solid #1f8a8a;
+  border-left-color: var(--brass-light);
+  outline: 2px solid var(--brass-light);
+}
+.room .muted {
+  color: var(--ink-muted);
 }
 .name {
-  font-size: 1.1rem;
+  font-family: var(--serif);
+  font-size: 1.2rem;
 }
 .status {
   font-size: 0.85rem;
   font-weight: 600;
 }
 .status.playing {
-  color: #1f7a3a;
+  color: var(--good);
 }
 .cta {
   margin-left: auto;
-  color: #1f8a8a;
-  font-weight: 600;
+  color: var(--brass-deep);
+  font-weight: 700;
 }
 </style>

@@ -1,0 +1,90 @@
+/*
+ * Museum theme: the page is a gallery wall painted deep verdigris, lit from above; content sits
+ * on paper labels (cartels) and brass plaques, the game in a brass-framed showcase.
+ */
+:root {
+  --wall: #1b302c;
+  --wall-lit: #24403a;
+  --wall-deep: #12211e;
+  --wall-line: #33544d;
+  --on-wall: #ece6d6;
+  --on-wall-muted: #a9b6ae;
+  --brass: #c9a24a;
+  --brass-light: #e2c47a;
+  --brass-deep: #8d6d26;
+  --paper: #f1efe8;
+  --paper-line: #d8d3c4;
+  --ink: #1d211f;
+  --ink-muted: #5b625e;
+  --good: #1f6b3d;
+  --bad: #a3303a;
+  --good-on-wall: #8fd4a6;
+  --bad-on-wall: #f19a9a;
+
+  --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', P052, Georgia, serif;
+  --sans: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', 'Noto Sans', system-ui, sans-serif;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 70rem 32rem at 50% -6rem, var(--wall-lit), transparent 70%), var(--wall);
+  color: var(--on-wall);
+  font-family: var(--sans);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 600;
+  line-height: 1.2;
+}
+h1 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 2.2rem;
+}
+h2 {
+  font-size: 1.5rem;
+}
+
+a {
+  color: var(--brass-light);
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  color: var(--brass);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass-light);
+  outline-offset: 2px;
+}
+
+input,
+button {
+  font: inherit;
+}
+
+code {
+  font-size: 0.9em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -69,10 +69,15 @@ const TEAM = [
 
 <style scoped>
 p,
+ul {
+  max-width: 44rem;
+}
+p,
 li {
-  line-height: 1.5;
+  line-height: 1.6;
 }
 h2 {
-  margin-top: 1.5rem;
+  margin-top: 2rem;
+  color: var(--brass-light);
 }
 </style>

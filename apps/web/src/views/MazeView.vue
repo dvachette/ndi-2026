@@ -4,6 +4,7 @@ import { PLAYER_NAME_MAX, playerNameSchema } from '@ndi-2026/shared'
 import CardCollection from '@/components/maze/CardCollection.vue'
 import CombatDialog from '@/components/maze/CombatDialog.vue'
 import LeaderboardTable from '@/components/maze/LeaderboardTable.vue'
+import { useBroadcast } from '@/composables/useBroadcast'
 import { useMazeGame } from '@/composables/useMazeGame'
 import { formatDuration } from '@/game/format'
 
@@ -11,6 +12,7 @@ const NAME_KEY = 'ndi-2026:player-name'
 
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const { hud, messages, scoreStatus, start, quit, answer, closeFight } = useMazeGame(canvas)
+const { watchUrl, spectators, error: broadcastError } = useBroadcast()
 
 const name = ref(localStorage.getItem(NAME_KEY) ?? '')
 const nameError = ref<string | null>(null)
@@ -41,6 +43,17 @@ function play(): void {
     Speedrun : ouvrez les coffres pour réunir toutes les grandes réussites de l’humanité (2006–2046)
     le plus vite possible. Répondez aux monstres et méfiez-vous des portails. Le classement
     départage les collections complètes au chrono. Déplacement : flèches ou ZQSD.
+  </p>
+
+  <p class="watch">
+    <template v-if="broadcastError">
+      <span class="error">Mode spectateur indisponible : {{ broadcastError }}</span>
+    </template>
+    <template v-else>
+      👀 Lien spectateur (en pair-à-pair) :
+      <a :href="watchUrl" target="_blank" rel="noopener">{{ watchUrl }}</a>
+      — {{ spectators }} spectateur{{ spectators > 1 ? 's' : '' }}
+    </template>
   </p>
 
   <form v-if="!hud" class="start" @submit.prevent="play">
@@ -137,6 +150,11 @@ function play(): void {
 }
 .error {
   color: #a02a30;
+}
+.watch {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: #4a4e63;
 }
 .start {
   display: flex;

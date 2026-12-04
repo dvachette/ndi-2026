@@ -14,13 +14,40 @@ const send = (socket: WebSocket, message: unknown): void => {
   socket.send(JSON.stringify(message))
 }
 
-export const createWebSocketConnexion = (server: Server): WebSocketServer => {
+/**
+ * Battement de cœur : un navigateur qui disparaît sans fermer sa connexion (réseau coupé, veille,
+ * onglet tué sur mobile) laisse une socket ouverte côté serveur, et sa partie resterait listée.
+ * Chaque socket reçoit un ping régulièrement ; sans pong avant le suivant, elle est coupée, ce qui
+ * déclenche 'close' et retire le joueur de sa room. Les pings gardent aussi la connexion active
+ * derrière le reverse proxy, qui coupe les WebSockets inactives.
+ */
+export const HEARTBEAT_MS = 30_000
+
+export const createWebSocketConnexion = (
+  server: Server,
+  { heartbeatMs = HEARTBEAT_MS }: { heartbeatMs?: number } = {},
+): WebSocketServer => {
   const socketServer = new WebSocketServer({ server, path: '/signal' })
 
   const rooms = new Map<string, Room>()
+  const alive = new WeakMap<WebSocket, boolean>()
+
+  const heartbeat = setInterval(() => {
+    for (const socket of socketServer.clients) {
+      if (alive.get(socket) === false) {
+        socket.terminate()
+        continue
+      }
+      alive.set(socket, false)
+      socket.ping()
+    }
+  }, heartbeatMs)
+  socketServer.on('close', () => clearInterval(heartbeat))
 
   socketServer.on('connection', (socket, request) => {
     console.log(`WS connected from ${request.socket.remoteAddress}`)
+    alive.set(socket, true)
+    socket.on('pong', () => alive.set(socket, true))
 
     const userId = randomUUID()
     let currentRoom: string | null = null;

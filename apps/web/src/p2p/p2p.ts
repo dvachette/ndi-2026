@@ -11,7 +11,7 @@ type ServerMessage =
   | { type: 'peer-left'; userId: string; hostId: string }
   | { type: 'signal'; from: string; data: SignalData }
 
-const ICE_SERVERS: RTCIceServer[] =[{ urls: 'stun:stun.l.google.com:19302' }]
+const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }]
 
 export interface P2P {
   readonly myId: string

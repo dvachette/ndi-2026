@@ -10,8 +10,11 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** API origin when it has its own domain (set at build time); empty: same origin, /api. */
+const API_BASE = import.meta.env.VITE_API_URL ?? ''
+
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}/api${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init.headers },
   })

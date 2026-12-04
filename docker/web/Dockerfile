@@ -12,10 +12,15 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY tsconfig.base.json ./
 COPY packages/shared/ packages/shared/
 COPY apps/web/ apps/web/
+# API origin baked into the bundle when the API has its own domain (empty: same origin, /api)
+ARG VITE_API_URL=""
+ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build -w @ndi-2026/shared -w @ndi-2026/web
 
 # ---- runtime: Apache serving the static build and proxying /api, as an unprivileged user
 FROM httpd:2.4
+# Allowed in the CSP connect-src (see app.conf); set at run time, empty when same origin
+ENV API_ORIGIN=""
 COPY docker/web/httpd/site.conf docker/web/httpd/app.conf conf/extra/
 RUN sed -i 's/^Listen 80$/Listen 8080/' conf/httpd.conf \
  && echo 'Include conf/extra/site.conf' >> conf/httpd.conf \

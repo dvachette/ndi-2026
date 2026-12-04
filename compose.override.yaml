@@ -1,0 +1,7 @@
+# Local development only (loaded automatically by `docker compose`, ignored by the deployment):
+# publishes PostgreSQL for `npm run dev`. An internal-only network cannot publish ports.
+services:
+  db:
+    networks: [db, edge]
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"

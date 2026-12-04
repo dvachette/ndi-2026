@@ -1,10 +1,13 @@
 import type { Server } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { WebSocketServer, type WebSocket } from 'ws'
+import { liveAnnounceSchema, type LiveAnnounce, type LiveRoom } from '@ndi-2026/shared'
 
 type Room = {
   hostId: string
   members: Map<string, WebSocket> // userId -> socket
+  /** Ce que le joueur a annoncé pour l'annuaire ; null tant qu'il n'a rien annoncé. */
+  live: (LiveAnnounce & { since: string }) | null
 }
 
 const send = (socket: WebSocket, message: unknown): void => {
@@ -39,7 +42,7 @@ export const createWebSocketConnexion = (server: Server): WebSocketServer => {
 
           let room = rooms.get(message.room)
           if (!room) {
-            room = { hostId: userId, members: new Map() }
+            room = { hostId: userId, members: new Map(), live: null }
             rooms.set(message.room, room)
           }
 
@@ -74,6 +77,35 @@ export const createWebSocketConnexion = (server: Server): WebSocketServer => {
           break
         }
 
+        // Le joueur annonce son nom et l'état de sa partie, pour l'annuaire
+        case 'announce': {
+          if (currentRoom === null) return
+          const room = rooms.get(currentRoom)
+          if (!room || room.hostId !== userId) return // seul l'hôte parle pour sa room
+
+          const parsed = liveAnnounceSchema.safeParse(message.live)
+          if (!parsed.success) return
+
+          // `since` repart de zéro à chaque nouvelle partie
+          const since =
+            parsed.data.status === 'playing' && room.live?.status !== 'playing'
+              ? new Date().toISOString()
+              : (room.live?.since ?? new Date().toISOString())
+          room.live = { ...parsed.data, since }
+          break
+        }
+
+        // La liste des parties en direct : pas besoin d'être dans une room
+        case 'list': {
+          const list: LiveRoom[] = []
+          for (const [name, room] of rooms) {
+            if (!room.live) continue
+            list.push({ room: name, ...room.live, spectators: room.members.size - 1 })
+          }
+          send(socket, { type: 'rooms', rooms: list })
+          break
+        }
+
         default:
           console.warn(`Unknown message type from ${userId}: ${message.type}`)
       }
@@ -96,6 +128,7 @@ export const createWebSocketConnexion = (server: Server): WebSocketServer => {
       // L'hôte part : le suivant devient hôte
       if (room.hostId === userId) {
         room.hostId = room.members.keys().next().value!
+        room.live = null // le joueur est parti : la partie n'est plus listée
       }
 
       for (const member of room.members.values()) {

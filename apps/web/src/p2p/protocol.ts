@@ -1,5 +1,11 @@
+// Contrat entre le joueur et les spectateurs : ce qui passe dans le DataChannel.
+// Le joueur transforme son GameState en messages ; le spectateur reconstruit ce que le joueur voit.
 import { updateVisibility, type GameState } from '@/game/engine'
+import type { GameMessage as LogMessage } from '@/stores/game'
 
+export type { LogMessage }
+
+/** Ce qui change pendant un niveau : envoyé ~15 fois par seconde. */
 type FrameFields = Pick<
   GameState,
   | 'level'
@@ -13,18 +19,21 @@ type FrameFields = Pick<
   | 'chests'
   | 'portals'
   | 'effects'
->
-
-export type FrameMessage = FrameFields & {
-  type: 'frame'
-  seq: number
-  cards: number
+  | 'combat'
+  | 'completed'
+  | 'defeated'
+> & {
+  /** Cartes gagnées pendant la partie, dans l'ordre (GameState.owned est un Set : pas de JSON). */
+  ownedCards: string[]
+  /** Le journal affiché sous le jeu, le plus récent en premier. */
+  messages: LogMessage[]
 }
 
-export type SnapshotMessage = Omit<FrameMessage, 'type'> &
-  Pick<GameState, 'maze' | 'exit'> & {
-    type: 'snapshot'
-  }
+export type FrameMessage = FrameFields & { type: 'frame'; seq: number }
+
+/** Tout ce qu'il faut pour dessiner la partie depuis zéro : début, changement de niveau, nouveau spectateur. */
+export type SnapshotMessage = FrameFields &
+  Pick<GameState, 'maze' | 'exit'> & { type: 'snapshot'; seq: number }
 
 export interface EndMessage {
   type: 'end'
@@ -34,8 +43,12 @@ export interface EndMessage {
 
 export type GameMessage = SnapshotMessage | FrameMessage | EndMessage
 
-function frameFields(state: GameState): FrameFields & { cards: number } {
-  return structuredClone({
+/**
+ * Copie les champs qui bougent. La copie est profonde : le moteur modifie son état en place,
+ * un message gardé de côté ne doit pas changer après coup.
+ */
+function frameFields(state: GameState, messages: readonly LogMessage[]): FrameFields {
+  const fields = structuredClone({
     level: state.level,
     time: state.time,
     elapsed: state.elapsed,
@@ -47,19 +60,33 @@ function frameFields(state: GameState): FrameFields & { cards: number } {
     chests: state.chests,
     portals: state.portals,
     effects: state.effects,
-    cards: state.owned.size,
+    combat: state.combat,
+    completed: state.completed,
+    defeated: state.defeated,
+    ownedCards: [...state.owned],
   })
+  // Pas dans structuredClone : le journal vient du store, ce sont des objets réactifs de Vue
+  // (des Proxy), que structuredClone refuse. On recopie les champs à la main.
+  return { ...fields, messages: messages.map(({ id, text, tone }) => ({ id, text, tone })) }
 }
 
-export function toFrame(state: GameState, seq: number): FrameMessage {
-  return { type: 'frame', seq, ...frameFields(state) }
+export function toFrame(
+  state: GameState,
+  seq: number,
+  messages: readonly LogMessage[] = [],
+): FrameMessage {
+  return { type: 'frame', seq, ...frameFields(state, messages) }
 }
 
-export function toSnapshot(state: GameState, seq: number): SnapshotMessage {
+export function toSnapshot(
+  state: GameState,
+  seq: number,
+  messages: readonly LogMessage[] = [],
+): SnapshotMessage {
   return {
     type: 'snapshot',
     seq,
-    ...frameFields(state),
+    ...frameFields(state, messages),
     maze: structuredClone(state.maze),
     exit: { ...state.exit },
   }
@@ -71,8 +98,8 @@ export function toEnd(state: GameState, seq: number): EndMessage {
 
 // --- Côté spectateur -------------------------------------------------------------------
 
-/** Ce que le spectateur reconstruit : juste ce que render() et le HUD lisent. */
-export type SpectatorState = GameState & { cards: number }
+/** Ce que le spectateur reconstruit : ce que render() lit, plus ce que le joueur voit autour. */
+export type SpectatorState = GameState & Pick<FrameFields, 'ownedCards' | 'messages'>
 
 /**
  * Rebâtit un état dessinable à partir d'un snapshot. Les champs que le spectateur n'a pas

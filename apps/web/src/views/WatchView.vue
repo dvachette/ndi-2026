@@ -1,17 +1,41 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
-import { useRoute } from 'vue-router'
-import { CARDS } from '@/game/cards'
+import { RouterLink, useRoute } from 'vue-router'
+import CombatDialog from '@/components/maze/CombatDialog.vue'
+import { CARDS, cardById, type InventionCard } from '@/game/cards'
+import { EFFECTS } from '@/game/effects'
 import { MAX_HP } from '@/game/engine'
 import { formatDuration } from '@/game/format'
 import { render } from '@/game/render'
 import { joinRoom, type P2P } from '@/p2p/p2p'
-import { applyFrame, fromSnapshot, type GameMessage, type SpectatorState } from '@/p2p/protocol'
+import {
+  applyFrame,
+  fromSnapshot,
+  type GameMessage,
+  type LogMessage,
+  type SpectatorState,
+} from '@/p2p/protocol'
+import type { HudCombat, HudEffect } from '@/stores/game'
 
 /** Entre deux frames (~66 ms), le temps du jeu avance localement pour que les glissements restent fluides. */
 const MAX_EXTRAPOLATION_MS = 150
 
 type Status = 'connecting' | 'waiting' | 'live' | 'ended' | 'gone' | 'error'
+
+/** Ce que le joueur voit autour du labyrinthe, recalculé à chaque message (pas à chaque image). */
+interface View {
+  level: number
+  hp: number
+  elapsed: number
+  chestsLeft: number
+  monstersLeft: number
+  defeated: number
+  effects: HudEffect[]
+  combat: HudCombat | null
+  /** Cartes de la partie, la plus récente en premier. */
+  cards: InventionCard[]
+  messages: LogMessage[]
+}
 
 const route = useRoute()
 const room = String(route.params.room)
@@ -20,15 +44,8 @@ const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const status = ref<Status>('connecting')
 const errorText = ref('')
 const completed = ref(false)
-/** Copie réactive du HUD, mise à jour à chaque message (pas à chaque image). */
-const hud = shallowRef<{
-  level: number
-  hp: number
-  cards: number
-  elapsed: number
-  combat: boolean
-} | null>(null)
-const hearts = computed(() => Array.from({ length: MAX_HP }, (_, i) => i < (hud.value?.hp ?? 0)))
+const view = shallowRef<View | null>(null)
+const hearts = computed(() => Array.from({ length: MAX_HP }, (_, i) => i < (view.value?.hp ?? 0)))
 
 let p2p: P2P | null = null
 let state: SpectatorState | null = null
@@ -38,13 +55,26 @@ let receivedAt = 0 // quand on l'a reçue (horloge locale)
 let frame = 0
 let stopped = false
 
-function refreshHud(s: SpectatorState): void {
-  hud.value = {
+/** Même calcul que le HUD du joueur (stores/game.ts), à partir de l'état reçu. */
+function toView(s: SpectatorState): View {
+  const card = s.combat ? cardById(s.combat.cardId) : undefined
+  return {
     level: s.level,
     hp: s.hp,
-    cards: s.cards,
     elapsed: Math.floor(s.elapsed / 1000) * 1000,
-    combat: s.status === 'combat',
+    chestsLeft: s.chests.filter((c) => !c.opened).length,
+    monstersLeft: s.monsters.length,
+    defeated: s.defeated,
+    effects: s.effects.map((e) => ({
+      ...EFFECTS[e.id],
+      secondsLeft: Math.ceil((e.until - s.time) / 1000),
+    })),
+    combat: s.combat && card ? { card, options: s.combat.options, answer: s.combat.answer } : null,
+    cards: s.ownedCards
+      .map((id) => cardById(id))
+      .filter((c): c is InventionCard => c !== undefined)
+      .reverse(),
+    messages: s.messages,
   }
 }
 
@@ -69,7 +99,7 @@ function onGameMessage(message: GameMessage): void {
   }
   baseTime = state.time
   receivedAt = performance.now()
-  refreshHud(state)
+  view.value = toView(state)
 }
 
 function tick(now: number): void {
@@ -121,6 +151,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <p class="back"><RouterLink to="/watch">← Toutes les parties en direct</RouterLink></p>
   <h1>👀 Spectateur</h1>
   <p class="muted">
     Partie <code>{{ room }}</code> — reçue directement depuis le navigateur du joueur, en
@@ -134,14 +165,23 @@ onUnmounted(() => {
   </p>
   <p v-else-if="status === 'error'" class="error">{{ errorText }}</p>
 
-  <div v-if="hud" class="hud" aria-live="polite">
-    <span>Niveau {{ hud.level }}</span>
-    <span class="hearts" :aria-label="`${hud.hp} cœurs sur ${MAX_HP}`">
+  <div v-if="view" class="hud" aria-live="polite">
+    <span>Niveau {{ view.level }}</span>
+    <span class="hearts" :aria-label="`${view.hp} cœurs sur ${MAX_HP}`">
       <span v-for="(full, i) in hearts" :key="i" :class="{ empty: !full }">♥</span>
     </span>
-    <span class="timer">⏱ {{ formatDuration(hud.elapsed) }}</span>
-    <span>Cartes {{ hud.cards }}/{{ CARDS.length }}</span>
-    <span v-if="hud.combat" class="combat">⚔ Combat en cours</span>
+    <span class="timer" aria-label="Chrono">⏱ {{ formatDuration(view.elapsed) }}</span>
+    <span>Cartes {{ view.cards.length }}/{{ CARDS.length }}</span>
+    <span>Coffres : {{ view.chestsLeft }}</span>
+    <span>Monstres : {{ view.monstersLeft }}</span>
+    <span
+      v-for="effect in view.effects"
+      :key="effect.id"
+      :class="['effect', effect.kind]"
+      :title="effect.description"
+    >
+      {{ effect.icon }} {{ effect.label }} {{ effect.secondsLeft }}s
+    </span>
   </div>
 
   <div class="stage">
@@ -149,13 +189,47 @@ onUnmounted(() => {
     <div v-if="status === 'ended'" class="overlay">
       <div class="gameover">
         <h2>{{ completed ? 'Collection complète !' : 'Partie terminée' }}</h2>
+        <p v-if="view">
+          {{ view.cards.length }}/{{ CARDS.length }} cartes en {{ formatDuration(view.elapsed) }},
+          {{ view.defeated }} monstre(s) vaincu(s).
+        </p>
         <p class="muted">Restez là : la prochaine partie du joueur s’affichera ici.</p>
       </div>
     </div>
+    <div v-else-if="view?.combat" class="overlay">
+      <CombatDialog :combat="view.combat" readonly />
+    </div>
   </div>
+
+  <ul v-if="view" class="log">
+    <li v-for="msg in view.messages" :key="msg.id" :class="msg.tone">{{ msg.text }}</li>
+  </ul>
+
+  <section v-if="view" aria-labelledby="run-cards-title">
+    <h2 id="run-cards-title">Cartes trouvées pendant la partie</h2>
+    <p v-if="view.cards.length === 0" class="muted">Aucune pour l’instant.</p>
+    <ul class="cards">
+      <li
+        v-for="(card, i) in view.cards"
+        :key="card.id"
+        :class="['card', { latest: i === 0, prospective: card.era === 'prospective' }]"
+      >
+        <div class="meta">
+          <span class="year">{{ card.year }}</span>
+          <span class="field">{{ card.field }}</span>
+        </div>
+        <h3>{{ card.title }}</h3>
+        <p>{{ card.summary }}</p>
+      </li>
+    </ul>
+  </section>
 </template>
 
 <style scoped>
+.back {
+  margin: 0;
+  font-size: 0.9rem;
+}
 .muted {
   color: #4a4e63;
 }
@@ -181,8 +255,22 @@ onUnmounted(() => {
 .timer {
   font-variant-numeric: tabular-nums;
 }
-.combat {
+.effect {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+.effect.bonus {
+  background: #d8f0dd;
+  color: #1f7a3a;
+}
+.effect.malus {
+  background: #f8d9da;
   color: #a02a30;
+}
+.effect.neutral {
+  background: #e7defa;
+  color: #5a3a96;
 }
 .stage {
   position: relative;
@@ -209,5 +297,64 @@ canvas {
   border-radius: 0.75rem;
   background: #fbf7ee;
   text-align: center;
+}
+.log {
+  min-height: 7.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.log li {
+  padding: 0.15rem 0;
+}
+.log li:not(:first-child) {
+  opacity: 0.6;
+}
+.log .good {
+  color: #1f7a3a;
+}
+.log .bad {
+  color: #a02a30;
+}
+.log .info {
+  color: #4a4e63;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  background: #fbf7ee;
+  border: 2px solid transparent;
+}
+.card.latest {
+  border-color: #d9a521;
+}
+.card.prospective {
+  background: #f1ecfb;
+}
+.card h3 {
+  margin: 0.25rem 0;
+  font-size: 1rem;
+}
+.card p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #4a4e63;
+}
+.meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.year {
+  color: #1f8a8a;
 }
 </style>

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+  # Run before every deployment (see deploy.yml)
+  workflow_call:
 
 jobs:
   check:

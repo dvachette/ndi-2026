@@ -1,4 +1,4 @@
-import express, { type ErrorRequestHandler } from 'express'
+import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { itemInputSchema, type ApiError, type HealthResponse } from '@ndi-2026/shared'
 import type { ItemRepository } from './items/repository.js'
 import { createMazeRouter } from './maze/router.js'
@@ -10,6 +10,29 @@ export interface AppDeps {
   scores: ScoreRepository
   /** Resolves when the database answers. */
   ping: () => Promise<void>
+  /** Browser origins allowed to call the API cross-origin (the web app on its own domain). */
+  corsOrigins?: readonly string[]
+}
+
+/** Minimal CORS: GET/POST with a JSON body, for the listed origins only. */
+function cors(origins: readonly string[]): RequestHandler {
+  return (req, res, next) => {
+    res.vary('Origin')
+    const origin = req.headers.origin
+    if (origin && origins.includes(origin)) {
+      res.set('Access-Control-Allow-Origin', origin)
+      if (req.method === 'OPTIONS') {
+        res.set({
+          'Access-Control-Allow-Methods': 'GET, POST',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Max-Age': '600',
+        })
+        res.status(204).end()
+        return
+      }
+    }
+    next()
+  }
 }
 
 function httpStatusOf(err: unknown): number {
@@ -27,6 +50,7 @@ function httpStatusOf(err: unknown): number {
 export function createApp(deps: AppDeps): express.Express {
   const app = express()
   app.disable('x-powered-by')
+  if (deps.corsOrigins?.length) app.use(cors(deps.corsOrigins))
   app.use(express.json({ limit: '100kb' }))
 
   const api = express.Router()

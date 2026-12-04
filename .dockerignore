@@ -7,3 +7,5 @@
 .env
 *.md
 compose.yaml
+compose.override.yaml
+deploy

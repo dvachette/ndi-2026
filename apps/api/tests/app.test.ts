@@ -145,3 +145,35 @@ describe('/api/scores', () => {
     expect(res.status).toBe(400)
   })
 })
+
+describe('CORS', () => {
+  const app = () =>
+    createApp({
+      items: createMemoryItemRepository(),
+      scores: createMemoryScoreRepository(),
+      ping: () => Promise.resolve(),
+      corsOrigins: ['https://ndi-2026.dvachette.fr'],
+    })
+
+  it('answers the preflight of the web app origin', async () => {
+    const res = await request(app())
+      .options('/api/scores')
+      .set('Origin', 'https://ndi-2026.dvachette.fr')
+      .set('Access-Control-Request-Method', 'POST')
+    expect(res.status).toBe(204)
+    expect(res.headers['access-control-allow-origin']).toBe('https://ndi-2026.dvachette.fr')
+    expect(res.headers['access-control-allow-headers']).toBe('Content-Type')
+  })
+
+  it('allows the web app origin on regular requests', async () => {
+    const res = await request(app())
+      .get('/api/scores')
+      .set('Origin', 'https://ndi-2026.dvachette.fr')
+    expect(res.headers['access-control-allow-origin']).toBe('https://ndi-2026.dvachette.fr')
+  })
+
+  it('ignores other origins', async () => {
+    const res = await request(app()).get('/api/scores').set('Origin', 'https://evil.example')
+    expect(res.headers['access-control-allow-origin']).toBeUndefined()
+  })
+})

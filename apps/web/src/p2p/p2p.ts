@@ -1,4 +1,5 @@
 import type { LiveAnnounce } from '@ndi-2026/shared'
+import { signalUrl } from './signal-url'
 
 type Json = unknown
 type MessageHandler = (from: string, data: Json) => void
@@ -30,8 +31,7 @@ export interface P2P {
 
 export function joinRoom(room: string): Promise<P2P> {
   return new Promise((resolve, reject) => {
-    const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
-    const ws = new WebSocket(`${protocol}://${location.host}/signal`)
+    const ws = new WebSocket(signalUrl())
 
     const peers = new Map<string, RTCPeerConnection>()
     const channels = new Map<string, RTCDataChannel>()

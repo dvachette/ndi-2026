@@ -84,5 +84,10 @@ export function useMazeGame(canvas: Readonly<ShallowRef<HTMLCanvasElement | null
       releaseKeys()
       game.closeFight()
     },
+    gamble: game.gamble,
+    closeChest() {
+      releaseKeys()
+      game.closeChest()
+    },
   }
 }

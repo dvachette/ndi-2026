@@ -9,6 +9,8 @@ function loseLastHeart(game: ReturnType<typeof useGameStore>): void {
   const state = game.state
   if (!state) throw new Error('no game')
   state.hp = 1
+  // Monsters only ask about real cards already collected
+  state.owned.add('crispr')
   state.monsters = [
     {
       id: 1,

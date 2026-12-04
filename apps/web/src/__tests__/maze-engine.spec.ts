@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { CARDS, cardById } from '@/game/cards'
+import { CARDS, REAL_CARDS, cardById } from '@/game/cards'
 import {
   MAX_HP,
   answerCombat,
   applyEffect,
+  closeChest,
   closeCombat,
   createGame,
   distances,
+  gambleChest,
   isWall,
   levelConfig,
   startCombat,
@@ -18,7 +20,7 @@ import {
   type GameState,
   type Monster,
 } from '@/game/engine'
-import type { ChestOpener } from '@/game/chests'
+import type { ChestGamble, ChestOpener } from '@/game/chests'
 import { createRng } from '@/game/rng'
 
 const DIRS: Direction[] = ['up', 'down', 'left', 'right']
@@ -151,6 +153,92 @@ describe('chests', () => {
   })
 })
 
+describe('chest opening and gamble', () => {
+  /** A gamble that always wins the given number of missing cards. */
+  const winning =
+    (count: number): ChestGamble =>
+    (state, _chest, actions) => {
+      for (const card of CARDS.filter((c) => !state.owned.has(c.id)).slice(0, count)) {
+        actions.giveCard(card.id)
+      }
+    }
+
+  function openFirstChest(gamble?: ChestGamble, owned: string[] = []): GameState {
+    const s = createGame(createRng(3), owned, { chestGamble: gamble })
+    s.monsters = []
+    const chest = s.chests[0]
+    if (!chest) throw new Error('no chest')
+    enter(s, chest.pos)
+    return s
+  }
+
+  it('shows the chest and pauses the chrono until it is closed', () => {
+    const s = openFirstChest()
+    expect(s.status).toBe('chest')
+    expect(s.chestOpening?.cardIds).toHaveLength(1)
+    const elapsed = s.elapsed
+    update(s, 1000, null)
+    expect(s.elapsed).toBe(elapsed)
+    closeChest(s)
+    expect(s.status).toBe('playing')
+    expect(s.chestOpening).toBeNull()
+  })
+
+  it('needs a token to gamble', () => {
+    const s = openFirstChest(winning(2))
+    expect(gambleChest(s)).toBe(false)
+    expect(s.owned.size).toBe(1)
+  })
+
+  it('spends a token for the extra cards, once per chest', () => {
+    const s = openFirstChest(winning(2))
+    s.tokens = 2
+    expect(gambleChest(s)).toBe(true)
+    expect(s.tokens).toBe(1)
+    expect(s.owned.size).toBe(3)
+    expect(s.chestOpening?.gamble?.cardIds).toHaveLength(2)
+    expect(gambleChest(s)).toBe(false)
+    expect(s.tokens).toBe(1)
+  })
+
+  it('can lose the gamble', () => {
+    const s = openFirstChest(winning(0))
+    s.tokens = 1
+    expect(gambleChest(s)).toBe(true)
+    expect(s.tokens).toBe(0)
+    expect(s.chestOpening?.gamble?.cardIds).toEqual([])
+  })
+
+  it('gives 0 to 2 extra cards with the default gamble', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createGame(createRng(seed), [])
+      s.monsters = []
+      const chest = s.chests[0]
+      if (!chest) throw new Error('no chest')
+      enter(s, chest.pos)
+      s.tokens = 1
+      gambleChest(s)
+      const won = s.chestOpening?.gamble?.cardIds.length ?? -1
+      expect(won).toBeGreaterThanOrEqual(0)
+      expect(won).toBeLessThanOrEqual(2)
+      expect(s.owned.size).toBe(1 + won)
+    }
+  })
+
+  it('ends the run on closing when the gamble completes the collection', () => {
+    const s = openFirstChest(
+      winning(2),
+      CARDS.slice(3).map((c) => c.id),
+    )
+    expect(s.status).toBe('chest')
+    s.tokens = 1
+    gambleChest(s)
+    closeChest(s)
+    expect(s.status).toBe('gameover')
+    expect(s.completed).toBe(true)
+  })
+})
+
 describe('exit', () => {
   it('leads to a bigger next level', () => {
     const s = newGame()
@@ -210,8 +298,8 @@ describe('effects', () => {
 })
 
 describe('combat', () => {
-  function fight(seed = 5): { s: GameState; monster: Monster } {
-    const s = newGame(seed)
+  function fight(seed = 5, owned = ['crispr']): { s: GameState; monster: Monster } {
+    const s = newGame(seed, owned)
     const monster: Monster = {
       id: 99,
       pos: target(s, openDir(s)),
@@ -240,6 +328,46 @@ describe('combat', () => {
     closeCombat(s)
     expect(s.monsters).toHaveLength(0)
     expect(s.status).toBe('playing')
+    expect(s.tokens).toBe(1)
+  })
+
+  it('only asks about real cards already collected', () => {
+    const real = REAL_CARDS.slice(0, 3).map((c) => c.id)
+    const prospective = CARDS.filter((c) => c.era === 'prospective').map((c) => c.id)
+    for (let seed = 1; seed <= 20; seed++) {
+      const { s } = fight(seed, [...real, ...prospective])
+      expect(real).toContain(s.combat?.cardId)
+    }
+  })
+
+  it('lets the monster flee when no real card is owned', () => {
+    const prospective = CARDS.filter((c) => c.era === 'prospective').map((c) => c.id)
+    for (const owned of [[], prospective]) {
+      const hp = newGame(5).hp
+      const { s, monster } = fight(5, owned)
+      expect(s.status).toBe('playing')
+      expect(s.combat).toBeNull()
+      expect(s.hp).toBe(hp)
+      // It reappears elsewhere instead of disappearing
+      expect(s.monsters).toEqual([monster])
+      expect(distances(s.maze, s.player)[monster.pos.y]?.[monster.pos.x]).toBeGreaterThan(1)
+      expect(s.events[s.events.length - 1]).toMatchObject({ type: 'message', tone: 'good' })
+    }
+  })
+
+  it('also asks about real cards of the museum', () => {
+    const s = createGame(createRng(5), [], { known: ['crispr'] })
+    s.monsters = []
+    const monster: Monster = {
+      id: 99,
+      pos: target(s, openDir(s)),
+      glide: still(target(s, openDir(s))),
+      nextMoveAt: Infinity,
+    }
+    s.monsters = [monster]
+    tryMove(s, openDir(s))
+    expect(s.status).toBe('combat')
+    expect(s.combat?.cardId).toBe('crispr')
   })
 
   it('costs a heart on a wrong answer, and ends the game at zero', () => {

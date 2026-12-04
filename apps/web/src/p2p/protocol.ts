@@ -20,6 +20,8 @@ type FrameFields = Pick<
   | 'portals'
   | 'effects'
   | 'combat'
+  | 'chestOpening'
+  | 'tokens'
   | 'completed'
   | 'defeated'
 > & {
@@ -61,6 +63,8 @@ function frameFields(state: GameState, messages: readonly LogMessage[]): FrameFi
     portals: state.portals,
     effects: state.effects,
     combat: state.combat,
+    chestOpening: state.chestOpening,
+    tokens: state.tokens,
     completed: state.completed,
     defeated: state.defeated,
     ownedCards: [...state.owned],

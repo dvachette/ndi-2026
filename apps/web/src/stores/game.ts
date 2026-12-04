@@ -7,8 +7,10 @@ import { EFFECTS, type EffectDef } from '@/game/effects'
 import {
   MAX_HP,
   answerCombat,
+  closeChest,
   closeCombat,
   createGame,
+  gambleChest,
   update,
   type GameOptions,
   type GameState,
@@ -31,6 +33,28 @@ export interface HudCombat {
   answer: number | null
 }
 
+export interface HudChest {
+  /** Cards the chest gave. */
+  cards: InventionCard[]
+  /** null until a token is gambled; then the extra cards won (possibly none). */
+  extraCards: InventionCard[] | null
+  /** A token is available and has not been gambled on this chest yet. */
+  canGamble: boolean
+}
+
+const toCards = (ids: readonly string[]): InventionCard[] =>
+  ids.map((id) => cardById(id)).filter((c): c is InventionCard => c !== undefined)
+
+/** Same view for the player and for spectators (who rebuild the state from frames). */
+export function chestView(opening: GameState['chestOpening'], tokens: number): HudChest | null {
+  if (!opening) return null
+  return {
+    cards: toCards(opening.cardIds),
+    extraCards: opening.gamble ? toCards(opening.gamble.cardIds) : null,
+    canGamble: tokens > 0 && !opening.gamble,
+  }
+}
+
 export interface Hud {
   level: number
   hp: number
@@ -47,6 +71,8 @@ export interface Hud {
   monstersLeft: number
   defeated: number
   combat: HudCombat | null
+  chest: HudChest | null
+  tokens: number
 }
 
 export interface GameMessage {
@@ -102,6 +128,8 @@ function snapshot(state: GameState): Hud {
       state.combat && card
         ? { card, options: state.combat.options, answer: state.combat.answer }
         : null,
+    chest: chestView(state.chestOpening, state.tokens),
+    tokens: state.tokens,
   }
 }
 
@@ -190,7 +218,10 @@ export const useGameStore = defineStore('game', () => {
   /** Starts a run under the given leaderboard name; `options` can swap the chest rewards. */
   function start(name: string, options: GameOptions = {}): void {
     // Every run starts from an empty collection: the museum keeps the cards across runs
-    const game = markRaw(createGame(createRng(Date.now()), [], options))
+    // Monsters may also ask about the museum's cards
+    const game = markRaw(
+      createGame(createRng(Date.now()), [], { known: collection.owned, ...options }),
+    )
     playerName.value = name
     state.value = game
     messages.value = []
@@ -218,6 +249,17 @@ export const useGameStore = defineStore('game', () => {
     if (game) apply(game, () => closeCombat(game))
   }
 
+  /** Spends a token on the chest being shown. */
+  function gamble(): void {
+    const game = state.value
+    if (game) apply(game, () => gambleChest(game))
+  }
+
+  function closeChestView(): void {
+    const game = state.value
+    if (game) apply(game, () => closeChest(game))
+  }
+
   /** Back to the start screen. */
   function quit(): void {
     const game = state.value
@@ -239,6 +281,8 @@ export const useGameStore = defineStore('game', () => {
     step,
     answer,
     closeFight,
+    gamble,
+    closeChest: closeChestView,
     quit,
   }
 })

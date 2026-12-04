@@ -1,7 +1,13 @@
 // Pure game logic: no DOM, no Vue. The view feeds it time and input, then renders the state.
 import { MazeGenerator, type Maze, type Vec2D } from '@ndi-2026/shared'
 import { CARDS, REAL_CARDS, cardById } from './cards'
-import { drawNewCard, type ChestActions, type ChestOpener } from './chests'
+import {
+  drawNewCard,
+  gambleExtraCards,
+  type ChestActions,
+  type ChestGamble,
+  type ChestOpener,
+} from './chests'
 import { EFFECTS, EFFECT_IDS, type EffectId } from './effects'
 import { formatDuration } from './format'
 import { pick, randomInt, shuffle, type Rng } from './rng'
@@ -92,7 +98,16 @@ export type MessageTone = 'good' | 'bad' | 'info'
 export type GameEvent =
   { type: 'card'; cardId: string } | { type: 'message'; text: string; tone: MessageTone }
 
-export type GameStatus = 'playing' | 'combat' | 'gameover'
+export type GameStatus = 'playing' | 'combat' | 'chest' | 'gameover'
+
+/** A chest being shown to the player (status 'chest'): its cards, and the gamble if any. */
+export interface ChestOpening {
+  pos: Pos
+  /** Cards the chest gave. */
+  cardIds: string[]
+  /** null until a token is gambled; then the extra cards it won (possibly none). */
+  gamble: { cardIds: string[] } | null
+}
 
 export interface GameState {
   rng: Rng
@@ -119,11 +134,18 @@ export interface GameState {
   /** The run ended with every card collected. */
   completed: boolean
   combat: Combat | null
+  chestOpening: ChestOpening | null
   /** Cards collected during this run: the goal is to get them all, as fast as possible. */
   owned: Set<string>
+  /** Cards of the museum (found in earlier runs): monsters may ask about them too. */
+  known: Set<string>
   /** Decides what a chest gives (see chests.ts). */
   chestOpener: ChestOpener
+  /** Decides what gambling a token on a chest adds (see chests.ts). */
+  chestGamble: ChestGamble
   defeated: number
+  /** Won by beating monsters; one token gambles an open chest for 0 to 2 extra cards. */
+  tokens: number
   chestsOpened: number
   /** Drained by the view after each update. */
   events: GameEvent[]
@@ -257,6 +279,10 @@ export function buildLevel(level: number, rng: Rng, time = 0): LevelLayout {
 export interface GameOptions {
   /** What chests give; drawNewCard by default. */
   chestOpener?: ChestOpener
+  /** What gambling a token adds; gambleExtraCards by default. */
+  chestGamble?: ChestGamble
+  /** Museum cards (earlier runs): they do not count for the run, but monsters may ask about them. */
+  known?: Iterable<string>
 }
 
 export function createGame(
@@ -277,8 +303,12 @@ export function createGame(
     completed: false,
     combat: null,
     owned: new Set(owned),
+    known: new Set(options.known),
     chestOpener: options.chestOpener ?? drawNewCard,
+    chestGamble: options.chestGamble ?? gambleExtraCards,
     defeated: 0,
+    tokens: 0,
+    chestOpening: null,
     chestsOpened: 0,
     events: [],
   }
@@ -341,7 +371,8 @@ export type MoveInput = Direction | readonly Direction[] | null
 /** Advances the game by `dt` ms with the directions currently held. */
 export function update(state: GameState, dt: number, input: MoveInput): void {
   if (state.status === 'gameover') return
-  state.elapsed += dt
+  // The chest animation does not cost speedrun time; combats do
+  if (state.status !== 'chest') state.elapsed += dt
   if (state.status !== 'playing') return
   state.time += dt
   const before = state.effects.length
@@ -401,13 +432,13 @@ function interact(state: GameState): void {
   if (samePos(here, state.exit)) nextLevel(state)
 }
 
-function openChest(state: GameState, chest: Chest): void {
-  chest.opened = true
-  state.chestsOpened += 1
-  const actions: ChestActions = {
+/** What chest rewards may do; the ids of the cards given are pushed to `received`. */
+function chestActions(state: GameState, received: string[]): ChestActions {
+  return {
     giveCard(cardId) {
       if (state.owned.has(cardId) || !cardById(cardId)) return
       state.owned.add(cardId)
+      received.push(cardId)
       state.events.push({ type: 'card', cardId })
     },
     heal(amount = 1) {
@@ -415,8 +446,41 @@ function openChest(state: GameState, chest: Chest): void {
     },
     message: (text, tone) => message(state, text, tone),
   }
-  state.chestOpener(state, chest, actions)
+}
+
+/** Opens a chest and shows it (status 'chest') until closeChest; the last card ends the run. */
+function openChest(state: GameState, chest: Chest): void {
+  chest.opened = true
+  state.chestsOpened += 1
+  const received: string[] = []
+  state.chestOpener(state, chest, chestActions(state, received))
+  if (isCollectionComplete(state)) {
+    endGame(state, true)
+    return
+  }
+  state.status = 'chest'
+  state.chestOpening = { pos: chest.pos, cardIds: received, gamble: null }
+}
+
+/** Spends a token on the chest being shown; returns false when not possible. */
+export function gambleChest(state: GameState): boolean {
+  const opening = state.chestOpening
+  if (state.status !== 'chest' || !opening || opening.gamble || state.tokens < 1) return false
+  const chest = state.chests.find((c) => samePos(c.pos, opening.pos))
+  if (!chest) return false
+  state.tokens -= 1
+  const received: string[] = []
+  state.chestGamble(state, chest, chestActions(state, received))
+  opening.gamble = { cardIds: received }
+  return true
+}
+
+/** Back to the maze after a chest; ends the run if the collection is now complete. */
+export function closeChest(state: GameState): void {
+  if (state.status !== 'chest') return
+  state.chestOpening = null
   if (isCollectionComplete(state)) endGame(state, true)
+  else state.status = 'playing'
 }
 
 export function isCollectionComplete(state: GameState): boolean {
@@ -500,8 +564,20 @@ function moveMonsters(state: GameState): void {
 
 /** Monsters are fought with a quiz: date one of humanity's achievements. */
 export function startCombat(state: GameState, monster: Monster): void {
-  const card = pick(state.rng, REAL_CARDS)
-  if (!card) return
+  // Questions only on real (past) achievements the player already has: in this run or the museum
+  const card = pick(
+    state.rng,
+    REAL_CARDS.filter((c) => state.owned.has(c.id) || state.known.has(c.id)),
+  )
+  if (!card) {
+    message(
+      state,
+      'Vous avez de la chance : le monstre n’a rien à vous demander. Il s’enfuit !',
+      'good',
+    )
+    retreat(state, monster)
+    return
+  }
   const years = new Set([card.year])
   while (years.size < 3) {
     const offset = randomInt(state.rng, 13) - 6
@@ -525,31 +601,41 @@ export function answerCombat(state: GameState, year: number): boolean {
   if (correct) {
     state.monsters = state.monsters.filter((m) => m.id !== combat.monsterId)
     state.defeated += 1
-    message(state, 'Bonne réponse : le monstre se dissipe !', 'good')
+    state.tokens += 1
+    message(state, 'Bonne réponse : le monstre se dissipe ! +1 jeton', 'good')
     return true
   }
 
   state.hp -= 1
   message(state, 'Mauvaise réponse : vous perdez un cœur.', 'bad')
   const monster = state.monsters.find((m) => m.id === combat.monsterId)
-  if (monster) {
-    // The monster retreats far away, so it does not attack again right away
-    const dist = distances(state.maze, state.player)
-    const far = cellsOf(state.maze).filter(
-      (c) =>
-        (dist[c.y]?.[c.x] ?? 0) >= MONSTER_SAFE_DISTANCE &&
-        !state.monsters.some((m) => samePos(m.pos, c)),
-    )
-    const retreat = pick(state.rng, far)
-    if (retreat) {
-      monster.pos = retreat
-      monster.glide = still(retreat)
-      monster.nextMoveAt = state.time + MONSTER_MOVE_DELAY * 2
-    } else {
-      state.monsters = state.monsters.filter((m) => m.id !== combat.monsterId)
-    }
-  }
+  if (monster) retreat(state, monster)
   return false
+}
+
+/** Sends the monster far away so it does not attack again right away (or removes it). */
+/** Sends the monster away: it reappears elsewhere, far from the player when the maze allows it. */
+function retreat(state: GameState, monster: Monster): void {
+  const dist = distances(state.maze, state.player)
+  const distTo = (c: Pos) => dist[c.y]?.[c.x] ?? 0
+  const free = cellsOf(state.maze).filter(
+    (c) =>
+      !samePos(c, state.player) &&
+      !samePos(c, state.exit) &&
+      !state.monsters.some((m) => m !== monster && samePos(m.pos, c)),
+  )
+  const far = free.filter((c) => distTo(c) >= MONSTER_SAFE_DISTANCE)
+  // Small maze: the farthest free tile will do
+  const to =
+    pick(state.rng, far) ??
+    free.reduce<Pos | undefined>(
+      (best, c) => (!best || distTo(c) > distTo(best) ? c : best),
+      undefined,
+    )
+  if (!to) return
+  monster.pos = to
+  monster.glide = still(to)
+  monster.nextMoveAt = state.time + MONSTER_MOVE_DELAY * 2
 }
 
 export function closeCombat(state: GameState): void {

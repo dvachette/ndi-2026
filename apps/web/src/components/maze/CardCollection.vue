@@ -24,10 +24,15 @@ function reset(): void {
 <template>
   <section aria-labelledby="museum-title">
     <header>
-      <h2 id="museum-title">Le musée des réussites</h2>
+      <h2 id="museum-title">Votre musée des réussites</h2>
       <span class="count">{{ ownedCount }} / {{ cards.length }} cartes</span>
       <button v-if="ownedCount > 0" type="button" class="reset" @click="reset">Vider</button>
     </header>
+    <p class="hint">
+      Toutes les cartes trouvées au fil de vos parties, gardées sur cet appareil. Elles ne comptent
+      pas pour le classement (chaque partie repart de zéro), mais les monstres peuvent vous
+      interroger sur les inventions réelles qui y sont exposées.
+    </p>
     <ul>
       <li
         v-for="{ card, owned } in cards"
@@ -50,6 +55,11 @@ function reset(): void {
 </template>
 
 <style scoped>
+.hint {
+  margin: 0 0 0.75rem;
+  color: #4a4e63;
+  font-size: 0.9rem;
+}
 header {
   display: flex;
   gap: 1rem;

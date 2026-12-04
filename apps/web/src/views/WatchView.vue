@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import ChestDialog from '@/components/maze/ChestDialog.vue'
 import CombatDialog from '@/components/maze/CombatDialog.vue'
 import { CARDS, cardById, type InventionCard } from '@/game/cards'
 import { EFFECTS } from '@/game/effects'
@@ -15,7 +16,7 @@ import {
   type LogMessage,
   type SpectatorState,
 } from '@/p2p/protocol'
-import type { HudCombat, HudEffect } from '@/stores/game'
+import { chestView, type HudChest, type HudCombat, type HudEffect } from '@/stores/game'
 
 /** Entre deux frames (~66 ms), le temps du jeu avance localement pour que les glissements restent fluides. */
 const MAX_EXTRAPOLATION_MS = 150
@@ -32,6 +33,8 @@ interface View {
   defeated: number
   effects: HudEffect[]
   combat: HudCombat | null
+  chest: HudChest | null
+  tokens: number
   /** Cartes de la partie, la plus récente en premier. */
   cards: InventionCard[]
   messages: LogMessage[]
@@ -70,6 +73,8 @@ function toView(s: SpectatorState): View {
       secondsLeft: Math.ceil((e.until - s.time) / 1000),
     })),
     combat: s.combat && card ? { card, options: s.combat.options, answer: s.combat.answer } : null,
+    chest: chestView(s.chestOpening, s.tokens),
+    tokens: s.tokens,
     cards: s.ownedCards
       .map((id) => cardById(id))
       .filter((c): c is InventionCard => c !== undefined)
@@ -171,7 +176,7 @@ onUnmounted(() => {
       <span v-for="(full, i) in hearts" :key="i" :class="{ empty: !full }">♥</span>
     </span>
     <span class="timer" aria-label="Chrono">⏱ {{ formatDuration(view.elapsed) }}</span>
-    <span>Cartes {{ view.cards.length }}/{{ CARDS.length }}</span>
+    <span>🃏 Partie : {{ view.cards.length }}/{{ CARDS.length }}</span>
     <span>Coffres : {{ view.chestsLeft }}</span>
     <span>Monstres : {{ view.monstersLeft }}</span>
     <span
@@ -198,6 +203,9 @@ onUnmounted(() => {
     </div>
     <div v-else-if="view?.combat" class="overlay">
       <CombatDialog :combat="view.combat" readonly />
+    </div>
+    <div v-else-if="view?.chest" class="overlay">
+      <ChestDialog :chest="view.chest" :tokens="view.tokens" readonly />
     </div>
   </div>
 

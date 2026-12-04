@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { PLAYER_NAME_MAX, playerNameSchema } from '@ndi-2026/shared'
 import CardCollection from '@/components/maze/CardCollection.vue'
+import ChestDialog from '@/components/maze/ChestDialog.vue'
 import CombatDialog from '@/components/maze/CombatDialog.vue'
 import LeaderboardTable from '@/components/maze/LeaderboardTable.vue'
 import { useBroadcast } from '@/composables/useBroadcast'
@@ -11,7 +12,8 @@ import { formatDuration } from '@/game/format'
 const NAME_KEY = 'ndi-2026:player-name'
 
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
-const { hud, messages, scoreStatus, start, quit, answer, closeFight } = useMazeGame(canvas)
+const { hud, messages, scoreStatus, start, quit, answer, closeFight, gamble, closeChest } =
+  useMazeGame(canvas)
 const { watchUrl, spectators, error: broadcastError } = useBroadcast()
 
 const name = ref(localStorage.getItem(NAME_KEY) ?? '')
@@ -23,6 +25,17 @@ const hearts = computed(() =>
 const submittedId = computed(() =>
   scoreStatus.value.state === 'sent' ? scoreStatus.value.result.entry.id : null,
 )
+
+/** Restart or quit from the HUD: confirmed while the run is still going (it is not scored). */
+function leave(action: 'restart' | 'quit', event: Event): void {
+  ;(event.currentTarget as HTMLElement).blur()
+  const running = hud.value && hud.value.status !== 'gameover'
+  if (running && !window.confirm('Abandonner la partie en cours ? Elle ne sera pas classée.')) {
+    return
+  }
+  if (action === 'restart') start(name.value)
+  else quit()
+}
 
 function play(): void {
   const parsed = playerNameSchema.safeParse(name.value)
@@ -41,8 +54,12 @@ function play(): void {
   <h1>Le labyrinthe des inventions</h1>
   <p class="intro">
     Speedrun : ouvrez les coffres pour réunir toutes les grandes réussites de l’humanité (2006–2046)
-    le plus vite possible. Répondez aux monstres et méfiez-vous des portails. Le classement
-    départage les collections complètes au chrono. Déplacement : flèches ou ZQSD.
+    le plus vite possible. Chaque partie repart de zéro : seules les cartes trouvées pendant la
+    partie comptent pour le classement, qui départage les collections complètes au chrono. Elles
+    rejoignent aussi votre musée (en bas de page), qui garde tout ce que vous avez trouvé au fil des
+    parties. Les monstres vous interrogent sur une invention réelle que vous connaissez déjà :
+    chaque victoire rapporte un jeton, à parier sur un coffre pour 0 à 2 cartes en plus. Méfiez-vous
+    des portails. Déplacement : flèches ou ZQSD.
   </p>
 
   <p class="watch">
@@ -82,7 +99,10 @@ function play(): void {
         <span v-for="(full, i) in hearts" :key="i" :class="{ empty: !full }">♥</span>
       </span>
       <span class="timer" aria-label="Chrono">⏱ {{ formatDuration(hud.elapsed) }}</span>
-      <span>Cartes {{ hud.cards }}/{{ hud.totalCards }}</span>
+      <span title="Cartes trouvées pendant cette partie : elles seules comptent pour le classement">
+        🃏 Partie : {{ hud.cards }}/{{ hud.totalCards }}
+      </span>
+      <span title="Gagnés contre les monstres, à parier sur un coffre">🪙 {{ hud.tokens }}</span>
       <span>Coffres : {{ hud.chestsLeft }}</span>
       <span>Monstres : {{ hud.monstersLeft }}</span>
       <span
@@ -93,12 +113,21 @@ function play(): void {
       >
         {{ effect.icon }} {{ effect.label }} {{ effect.secondsLeft }}s
       </span>
+      <span class="hud-actions">
+        <button type="button" class="small" @click="leave('restart', $event)">↻ Recommencer</button>
+        <button type="button" class="small secondary" @click="leave('quit', $event)">
+          Quitter
+        </button>
+      </span>
     </div>
 
     <div class="stage">
       <canvas ref="canvas" width="720" height="480"></canvas>
       <div v-if="hud.combat" class="overlay">
         <CombatDialog :combat="hud.combat" @answer="answer" @close="closeFight" />
+      </div>
+      <div v-else-if="hud.chest" class="overlay">
+        <ChestDialog :chest="hud.chest" :tokens="hud.tokens" @gamble="gamble" @close="closeChest" />
       </div>
       <div v-else-if="hud.status === 'gameover'" class="overlay">
         <div class="gameover" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
@@ -109,7 +138,7 @@ function play(): void {
             {{
               hud.completed
                 ? `⏱ ${formatDuration(hud.elapsed)}`
-                : `${hud.cards}/${hud.totalCards} cartes`
+                : `${hud.cards}/${hud.totalCards} cartes dans la partie`
             }}
           </p>
           <p v-if="!hud.completed" class="muted">
@@ -193,6 +222,15 @@ button {
 }
 .start button {
   align-self: flex-start;
+}
+button.small {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+}
+.hud-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 button.secondary {
   background: #e3dccb;

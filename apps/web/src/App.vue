@@ -7,6 +7,7 @@ import { RouterLink, RouterView } from 'vue-router'
     <strong>ndi-2026</strong>
     <nav>
       <RouterLink to="/">Items</RouterLink>
+      <RouterLink to="/maze">Maze</RouterLink>
       <RouterLink to="/about">About</RouterLink>
     </nav>
   </header>

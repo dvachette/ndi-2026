@@ -1,9 +1,13 @@
 import express, { type ErrorRequestHandler } from 'express'
 import { itemInputSchema, type ApiError, type HealthResponse } from '@ndi-2026/shared'
 import type { ItemRepository } from './items/repository.js'
+import { createMazeRouter } from './maze/router.js'
+import type { ScoreRepository } from './scores/repository.js'
+import { createScoreRouter } from './scores/router.js'
 
 export interface AppDeps {
   items: ItemRepository
+  scores: ScoreRepository
   /** Resolves when the database answers. */
   ping: () => Promise<void>
 }
@@ -51,6 +55,9 @@ export function createApp(deps: AppDeps): express.Express {
     }
     res.status(201).json(await deps.items.create(parsed.data))
   })
+
+  api.use('/maze', createMazeRouter())
+  api.use('/scores', createScoreRouter(deps.scores))
 
   app.use('/api', api)
   app.use('/api', (_req, res) => {

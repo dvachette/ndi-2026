@@ -34,3 +34,6 @@ export function isApiError(value: unknown): value is ApiError {
     typeof value.error === 'string'
   )
 }
+
+export * from './maze.js'
+export * from './scores.js'

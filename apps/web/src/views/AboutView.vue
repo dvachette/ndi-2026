@@ -3,6 +3,16 @@ import { RouterLink } from 'vue-router'
 import { CARDS, REAL_CARDS } from '@/game/cards'
 
 const REPO_URL = 'https://github.com/dvachette/ndi-2026'
+const TEAM = [
+  'Donatien Vachette',
+  'Kylian Gagnon',
+  'Alessandro Molina',
+  'Aloys Gayet',
+  'Nathalie Anquetil',
+  'Florian Quillon',
+  'Ethan Fayt',
+  'Elise Four',
+]
 </script>
 
 <template>
@@ -41,6 +51,9 @@ const REPO_URL = 'https://github.com/dvachette/ndi-2026'
     </li>
     <li>Classement anonyme : seul le pseudo est enregistré avec le score.</li>
   </ul>
+
+  <h2>L’équipe Peluchards</h2>
+  <p>{{ TEAM.join(', ') }}.</p>
 
   <h2>Sous le capot</h2>
   <p>

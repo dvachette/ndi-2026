@@ -1,7 +1,8 @@
 # Défi casino — guide pour le jury
 
-**Site :** https://ndi-2026.dvachette.fr/maze
-**Code source :** https://github.com/dvachette/ndi-2026
+- **Site :** https://ndi-2026.dvachette.fr/maze
+- **Code source :** https://github.com/dvachette/ndi-2026
+- **Équipe Peluchards** : Donatien Vachette, Kylian Gagnon, Alessandro Molina, Aloys Gayet, Nathalie Anquetil, Florian Quillon, Ethan Fayt, Elise Four.
 
 Projet principal : *Le labyrinthe des inventions*, un jeu de collection de cartes d'inventions
 (2006–2046) pour le sujet national, *le musée des réussites de l'Humanité*. Aucun argent réel

@@ -1,7 +1,8 @@
 # Défi pair-à-pair — nos choix
 
-**Site :** https://ndi-2026.dvachette.fr/maze (jouer) et https://ndi-2026.dvachette.fr/watch (regarder)
-**Code source :** https://github.com/dvachette/ndi-2026
+- **Site :** https://ndi-2026.dvachette.fr/maze (jouer) et https://ndi-2026.dvachette.fr/watch (regarder)
+- **Code source :** https://github.com/dvachette/ndi-2026
+- **Équipe Peluchards** : Donatien Vachette, Kylian Gagnon, Alessandro Molina, Aloys Gayet, Nathalie Anquetil, Florian Quillon, Ethan Fayt, Elise Four.
 
 Projet : *Le labyrinthe des inventions*, un jeu de collection d'inventions (2006–2046) pour le sujet
 national, *le musée des réussites de l'Humanité*.

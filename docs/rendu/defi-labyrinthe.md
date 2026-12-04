@@ -1,7 +1,8 @@
 # Défi « Labyrinthe » — guide pour le jury
 
-**Jouer :** https://ndi-2026.dvachette.fr/maze
-**Code source :** https://github.com/dvachette/ndi-2026
+- **Jouer :** https://ndi-2026.dvachette.fr/maze
+- **Code source :** https://github.com/dvachette/ndi-2026
+- **Équipe Peluchards** : Donatien Vachette, Kylian Gagnon, Alessandro Molina, Aloys Gayet, Nathalie Anquetil, Florian Quillon, Ethan Fayt, Elise Four.
 
 Un labyrinthe 2D au thème du sujet national, *le musée des réussites de l'Humanité* : on y
 collectionne les inventions de 2006 à 2046, contre la montre.

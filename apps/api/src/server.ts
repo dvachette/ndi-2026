@@ -13,6 +13,12 @@ const app = createApp({
   scores: db.scores,
   ping: () => db.ping(),
   corsOrigins: config.CORS_ORIGINS,
+  ice: {
+    stunUrls: config.STUN_URLS,
+    turnUrls: config.TURN_URLS,
+    turnSecret: config.TURN_SECRET,
+    ttlSeconds: config.TURN_TTL_SECONDS,
+  },
 })
 
 const server = http.createServer(app)

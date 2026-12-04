@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { itemInputSchema, type ApiError, type HealthResponse } from '@ndi-2026/shared'
 import type { ItemRepository } from './items/repository.js'
+import { createIceRouter, type IceOptions } from './ice/router.js'
 import { createMazeRouter } from './maze/router.js'
 import type { ScoreRepository } from './scores/repository.js'
 import { createScoreRouter } from './scores/router.js'
@@ -12,6 +13,14 @@ export interface AppDeps {
   ping: () => Promise<void>
   /** Browser origins allowed to call the API cross-origin (the web app on its own domain). */
   corsOrigins?: readonly string[]
+  /** WebRTC servers for the spectator mode; default: public STUN only. */
+  ice?: IceOptions
+}
+
+const DEFAULT_ICE: IceOptions = {
+  stunUrls: ['stun:stun.l.google.com:19302'],
+  turnUrls: [],
+  ttlSeconds: 0,
 }
 
 /** Minimal CORS: GET/POST with a JSON body, for the listed origins only. */
@@ -82,6 +91,7 @@ export function createApp(deps: AppDeps): express.Express {
 
   api.use('/maze', createMazeRouter())
   api.use('/scores', createScoreRouter(deps.scores))
+  api.use('/ice-servers', createIceRouter(deps.ice ?? DEFAULT_ICE))
 
   app.use('/api', api)
   app.use('/api', (_req, res) => {

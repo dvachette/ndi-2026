@@ -1,6 +1,10 @@
 // Code shared by the API and the web app: data contracts and validation schemas.
 import { z } from 'zod'
 
+// No code generation: zod would otherwise probe `new Function`, which the web app's CSP blocks
+// (and reports in the console). Parsing stays fast enough for these small payloads.
+z.config({ jitless: true })
+
 export const itemInputSchema = z.object({
   title: z
     .string()
@@ -38,3 +42,4 @@ export function isApiError(value: unknown): value is ApiError {
 export * from './maze.js'
 export * from './scores.js'
 export * from './live.js'
+export * from './ice.js'

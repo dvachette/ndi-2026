@@ -12,7 +12,8 @@
 #      read-only GitHub deploy key is created and printed (add it, then run this script again);
 #   4. /usr/local/bin/ndi-2026-deploy, root-owned copy of deploy.sh;
 #   5. the CI key, restricted to that command (the SSH command line is the tag to deploy);
-#   6. <repo>/.env (git-ignored) with a random database password, if absent.
+#   6. <repo>/.env (git-ignored) with a random database password, if absent;
+#   7. the TURN relay settings (coturn, random secret) added to that .env, if absent.
 set -euo pipefail
 
 app_user=deploy-ndi-2026
@@ -20,6 +21,7 @@ repo_dir="" # default: <home of the user>/ndi-2026
 repo_url=git@github.com:dvachette/ndi-2026.git
 web_host=ndi-2026.dvachette.fr
 api_host=api.ndi-2026.dvachette.fr
+turn_host="" # default: the web app domain
 ci_key=""
 
 usage() {
@@ -31,6 +33,7 @@ Usage: sudo $0 [options]
   --repo URL        git repository (default: $repo_url)
   --web-host HOST   web app domain (default: $web_host)
   --api-host HOST   API domain (default: $api_host)
+  --turn-host HOST  TURN relay domain, resolving to this server (default: the web domain)
 USAGE
 }
 
@@ -42,6 +45,7 @@ while [[ $# -gt 0 ]]; do
     --repo) repo_url=$2; shift 2 ;;
     --web-host) web_host=$2; shift 2 ;;
     --api-host) api_host=$2; shift 2 ;;
+    --turn-host) turn_host=$2; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) echo "error: unknown option $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -187,6 +191,26 @@ ENV
   echo "created with a random database password"
 fi
 
+# ---------------------------------------------------------------- 7. TURN relay
+step "TURN relay (spectator mode)"
+turn_host=${turn_host:-$web_host}
+if grep -q '^TURN_SECRET=.' "$repo_dir/.env"; then
+  echo "already configured"
+else
+  # Appended, so an existing .env keeps its other settings
+  as_user tee -a "$repo_dir/.env" >/dev/null <<ENV
+
+# TURN relay (coturn) for the spectator mode; the API signs temporary credentials with the secret
+COMPOSE_PROFILES=turn
+TURN_SECRET=$(openssl rand -hex 32)
+TURN_URLS=turn:$turn_host:3478?transport=udp,turn:$turn_host:3478?transport=tcp
+TURN_REALM=$turn_host
+TURN_RELAY_MIN_PORT=49160
+TURN_RELAY_MAX_PORT=49200
+ENV
+  echo "added with a random secret"
+fi
+
 cat <<DONE
 
 Done. Next steps:
@@ -194,6 +218,8 @@ Done. Next steps:
       DEPLOY_HOST, DEPLOY_USER=$app_user, DEPLOY_SSH_KEY (private CI key),
       DEPLOY_KNOWN_HOSTS (output of: ssh-keyscan -t ed25519 <this host>)
   - nginx: $web_host -> 127.0.0.1:3100, $api_host -> 127.0.0.1:3101
+  - firewall: open 3478/udp, 3478/tcp and 49160-49200/udp (TURN, host $turn_host,
+    which must resolve to this server directly, not through a CDN proxy)
   - deploy: git tag v1.0.0 && git push origin v1.0.0
     or by hand: sudo -u $app_user ndi-2026-deploy $repo_dir v1.0.0
 DONE

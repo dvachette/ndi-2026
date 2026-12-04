@@ -26,6 +26,9 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       API_PORT: "3000"
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # Temporary TURN credentials for the spectator mode, signed with coturn's secret
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_SECRET: ${TURN_SECRET:-}
     networks: [db, edge]
     # Host reverse proxy (nginx) -> api.<domain>
     ports:
@@ -51,6 +54,49 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+
+  # TURN relay for the spectator mode (WebRTC behind symmetric NATs). Optional: profile "turn".
+  # Host network, as a relay needs many UDP ports: open 3478/udp+tcp and the relay port range.
+  turn:
+    image: coturn/coturn:4.7-alpine
+    profiles: [turn]
+    network_mode: host
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    configs:
+      - source: turnserver
+        target: /etc/coturn/turnserver.conf
+    restart: unless-stopped
+
+configs:
+  # In a file rather than on the command line: the secret stays out of the process list
+  turnserver:
+    content: |
+      listening-port=3478
+      min-port=${TURN_RELAY_MIN_PORT:-49160}
+      max-port=${TURN_RELAY_MAX_PORT:-49200}
+      realm=${TURN_REALM:-localhost}
+      # Credentials signed by the API (TURN REST API): no user list here
+      use-auth-secret
+      static-auth-secret=${TURN_SECRET:-}
+      fingerprint
+      no-cli
+      no-tls
+      no-dtls
+      no-multicast-peers
+      # Never relay towards the server itself or private networks (no open proxy to the LAN)
+      denied-peer-ip=0.0.0.0-0.255.255.255
+      denied-peer-ip=10.0.0.0-10.255.255.255
+      denied-peer-ip=100.64.0.0-100.127.255.255
+      denied-peer-ip=127.0.0.0-127.255.255.255
+      denied-peer-ip=169.254.0.0-169.254.255.255
+      denied-peer-ip=172.16.0.0-172.31.255.255
+      denied-peer-ip=192.168.0.0-192.168.255.255
+      denied-peer-ip=::1
+      denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      user-quota=12
+      total-quota=200
+      log-file=stdout
 
 networks:
   db:

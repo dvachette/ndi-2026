@@ -73,6 +73,11 @@ checks it out and runs `docker compose -f compose.yaml up -d --build --wait`.
    `DEPLOY_SSH_KEY` (content of `ndi-2026-ci`), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <host>`),
    optionally `DEPLOY_PORT`.
 4. nginx: one TLS vhost per domain, proxying to the host ports above.
+5. Firewall, for the TURN relay of the spectator mode (coturn, host network, not behind nginx):
+   open `3478/udp`, `3478/tcp` and `49160-49200/udp`. The TURN host (default: the web domain)
+   must resolve to the server directly. `install.sh` adds the settings to `.env`
+   (`COMPOSE_PROFILES=turn`, random `TURN_SECRET`); the API hands out temporary credentials
+   signed with that secret at `GET /api/ice-servers`, so the secret never reaches the browser.
 
 Manual deployment or rollback:
 `sudo -u deploy-ndi-2026 ndi-2026-deploy /home/deploy-ndi-2026/ndi-2026 v1.2.2`.

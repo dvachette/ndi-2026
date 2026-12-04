@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
@@ -175,5 +176,42 @@ describe('CORS', () => {
   it('ignores other origins', async () => {
     const res = await request(app()).get('/api/scores').set('Origin', 'https://evil.example')
     expect(res.headers['access-control-allow-origin']).toBeUndefined()
+  })
+})
+
+describe('GET /api/ice-servers', () => {
+  it('gives the public STUN server only by default', async () => {
+    const res = await request(setup()).get('/api/ice-servers')
+    expect(res.status).toBe(200)
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(res.body).toEqual({
+      iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
+      ttlSeconds: 0,
+    })
+  })
+
+  it('signs temporary TURN credentials, without revealing the secret', async () => {
+    const secret = 's'.repeat(40)
+    const app = createApp({
+      items: createMemoryItemRepository(),
+      scores: createMemoryScoreRepository(),
+      ping: () => Promise.resolve(),
+      ice: {
+        stunUrls: [],
+        turnUrls: ['turn:t.example.org:3478'],
+        turnSecret: secret,
+        ttlSeconds: 600,
+      },
+    })
+    const before = Math.floor(Date.now() / 1000)
+    const res = await request(app).get('/api/ice-servers')
+    const turn = res.body.iceServers[0]
+    expect(res.body.ttlSeconds).toBe(600)
+    expect(turn.urls).toEqual(['turn:t.example.org:3478'])
+    const expiry = Number(turn.username)
+    expect(expiry).toBeGreaterThanOrEqual(before + 600)
+    expect(expiry).toBeLessThanOrEqual(before + 601)
+    expect(turn.credential).toBe(createHmac('sha1', secret).update(turn.username).digest('base64'))
+    expect(JSON.stringify(res.body)).not.toContain(secret)
   })
 })

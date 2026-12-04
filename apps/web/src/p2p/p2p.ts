@@ -1,4 +1,5 @@
-import type { LiveAnnounce } from '@ndi-2026/shared'
+import type { IceServersResponse, LiveAnnounce } from '@ndi-2026/shared'
+import { request } from '@/api/client'
 import { signalUrl } from './signal-url'
 
 type Json = unknown
@@ -14,7 +15,21 @@ type ServerMessage =
   | { type: 'peer-left'; userId: string; hostId: string }
   | { type: 'signal'; from: string; data: SignalData }
 
-const ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }]
+const DEFAULT_ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }]
+
+/**
+ * Serveurs STUN/TURN donnés par l'API : les identifiants TURN y sont temporaires (signés avec un
+ * secret qui reste côté serveur). Sans TURN, les pairs derrière un NAT symétrique (4G, réseaux
+ * d'entreprise) ne se connectent pas ; en cas d'échec, on se contente du STUN public.
+ */
+async function fetchIceServers(): Promise<IceServersResponse> {
+  try {
+    return await request<IceServersResponse>('/ice-servers')
+  } catch (err) {
+    console.warn('Serveurs ICE indisponibles, STUN public utilisé', err)
+    return { iceServers: DEFAULT_ICE_SERVERS, ttlSeconds: 0 }
+  }
+}
 
 export interface P2P {
   readonly myId: string
@@ -29,7 +44,20 @@ export interface P2P {
   leave(): void
 }
 
-export function joinRoom(room: string): Promise<P2P> {
+export async function joinRoom(room: string): Promise<P2P> {
+  const ice = await fetchIceServers()
+  let iceServers: RTCIceServer[] = ice.iceServers
+  // Identifiants renouvelés à mi-vie, pour les pairs qui arrivent en cours de partie
+  const refresh =
+    ice.ttlSeconds > 0
+      ? setInterval(
+          () => {
+            void fetchIceServers().then((next) => (iceServers = next.iceServers))
+          },
+          (ice.ttlSeconds * 1000) / 2,
+        )
+      : undefined
+
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(signalUrl())
 
@@ -65,7 +93,7 @@ export function joinRoom(room: string): Promise<P2P> {
     }
 
     const createPeer = (peerId: string): RTCPeerConnection => {
-      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
+      const pc = new RTCPeerConnection({ iceServers })
       pc.onicecandidate = (e) => {
         if (e.candidate) sendSignal(peerId, { candidate: e.candidate })
       }
@@ -108,6 +136,7 @@ export function joinRoom(room: string): Promise<P2P> {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'announce', live }))
       },
       leave() {
+        clearInterval(refresh)
         for (const pc of peers.values()) pc.close()
         peers.clear()
         channels.clear()
@@ -156,6 +185,9 @@ export function joinRoom(room: string): Promise<P2P> {
       queue = queue.then(() => handle(JSON.parse(e.data))).catch(console.error)
     }
     ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room }))
-    ws.onerror = () => reject(new Error('Connexion au serveur de signaling impossible'))
+    ws.onerror = () => {
+      clearInterval(refresh)
+      reject(new Error('Connexion au serveur de signaling impossible'))
+    }
   })
 }
